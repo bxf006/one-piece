@@ -110,7 +110,10 @@ function checkInterval(get, id, checked = true) {
   get('interval-' + id).checked = checked; get('interval-' + id).onchange();
 }
 function intervalCells(get) {
-  return get('interval-table-body').children.map(row => row.children.slice(1).map(cell => cell.textContent));
+  return get('interval-table-body').children.map(row => row.children.slice(3).map(cell => cell.textContent));
+}
+function intervalPointValues(get) {
+  return get('interval-table-body').children.map(row => row.children.slice(1, 3).map(cell => cell.textContent));
 }
 function intervalKey(get, handle, key) {
   get('interval-' + handle).onkeydown({ key, preventDefault() {}, stopPropagation() {} });
@@ -125,16 +128,19 @@ test('interval cursors show only checked statistics and use valid samples includ
   assert.equal(get('interval-start').hidden, false); assert.equal(get('interval-end').hidden, false);
   assert.equal(get('interval-start').getAttribute('aria-valuenow'), '1');
   assert.equal(get('interval-end').getAttribute('aria-valuenow'), '3');
-  assert.equal(get('interval-results').hidden, true);
+  assert.equal(get('interval-results').hidden, false);
+  assert.deepEqual(intervalPointValues(get), [['-2', '2'], ['8', '0'], ['—', '—']]);
+  assert.deepEqual(get('interval-table-head').children[0].children.map(cell => cell.textContent), ['序列', 'A 值', 'B 值']);
   checkInterval(get, 'max'); checkInterval(get, 'min'); checkInterval(get, 'mean');
   assert.equal(get('interval-results').hidden, false);
   assert.deepEqual(intervalCells(get), [['6', '-2', '2'], ['8', '0', '4'], ['—', '—', '—']]);
-  assert.match(get('interval-table-body').children[0].children[3].title, /3 个有效采样点/);
+  assert.match(get('interval-table-body').children[0].children[5].title, /3 个有效采样点/);
   checkInterval(get, 'min', false);
   assert.deepEqual(intervalCells(get)[0], ['6', '2']);
   const start = get('interval-start'), event = { button: 0, pointerId: 1, clientX: 100 + chart.convertToPixel({}, 0), clientY: 200, preventDefault() {}, stopPropagation() {} };
   start.onpointerdown(event); start.onpointermove(event); start.onpointerup(event);
   assert.deepEqual(intervalCells(get)[0], ['100', '26.5']);
+  assert.deepEqual(intervalPointValues(get)[0], ['100', '2']);
   assert.deepEqual([chart.option.dataZoom[0].start, chart.option.dataZoom[0].end], [0, 100]);
   get('series-search').value = '温度'; get('select-none').onclick();
   assert.equal(get('interval-table-body').children.length, 2);
@@ -167,6 +173,27 @@ test('interval bounds survive zoom and resize, reset to the visible range and re
   assert.ok(+get('interval-start').getAttribute('aria-valuenow') >= 100);
   assert.equal(get('interval-start').hidden, false);
   assert.equal(get('interval-results').hidden, false);
+});
+
+test('A and B values are always visible with interval cursors and follow actual endpoint rows independently of statistics', async () => {
+  const { get, enter } = await setup();
+  enter('时间\t温度\t压力\n0\t0\t10\n1\t\t20\n2\t7\t30\n2\t99\t99\n3\t-5\t40\n4\t4\t50');
+  await get('paste-load').onclick(); get('select-all').onclick(); checkInterval(get, 'enabled');
+  assert.equal(get('interval-results').hidden, false);
+  for (const key of ['max', 'min', 'mean']) assert.equal(get('interval-' + key).checked, false);
+  assert.deepEqual(intervalPointValues(get), [['—', '-5'], ['20', '40']]);
+  assert.match(get('interval-table-body').children[0].children[1].title, /第 3 行.*无有效数值/);
+  intervalKey(get, 'start', 'ArrowRight'); intervalKey(get, 'end', 'Home');
+  // Repeated times use the first original row at that time, as the single cursor does.
+  assert.deepEqual(intervalPointValues(get), [['7', '7'], ['30', '30']]);
+  checkInterval(get, 'mean');
+  assert.deepEqual(intervalCells(get), [['53'], ['64.5']]);
+  assert.deepEqual(intervalPointValues(get), [['7', '7'], ['30', '30']]);
+  checkInterval(get, 'mean', false);
+  assert.equal(get('interval-results').hidden, false);
+  intervalKey(get, 'start', 'Home'); assert.deepEqual(intervalPointValues(get)[0], ['0', '7']);
+  get('select-none').onclick(); assert.equal(get('interval-empty').hidden, false);
+  checkInterval(get, 'enabled', false); assert.equal(get('interval-results').hidden, true);
 });
 
 test('interval sample statistics support category labels, repeated dates and empty curve selections', async () => {

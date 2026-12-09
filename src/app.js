@@ -375,20 +375,23 @@
   }
   function renderIntervalResults() {
     const metrics = Object.keys(INTERVAL_METRICS).filter(key => interval.metrics.has(key));
-    const visible = interval.enabled && !!state.data && !!interval.bounds && metrics.length > 0;
+    const visible = interval.enabled && !!state.data && !!interval.bounds;
     const panel = $('interval-results');
     const changed = panel.hidden === visible; panel.hidden = !visible;
     if (changed) requestAnimationFrame(() => { chart.resize(); refreshHover(); refreshInterval(); });
     if (!visible) return;
     const data = state.data, series = selectedSeries(), columns = series.map(s => data.series.indexOf(s));
+    const endpoints = interval.bounds.map(x => data.rows[C.nearest(data.rows, x)]);
     const key = interval.bounds.join(':') + '|' + columns.join(':');
-    if (interval.cache?.data !== data || interval.cache?.key !== key) {
+    if (metrics.length && (interval.cache?.data !== data || interval.cache?.key !== key)) {
       interval.cache = { data, key, stats: C.intervalStats(data.rows, columns, ...interval.bounds) };
     }
     $('interval-results-range').textContent = `A ${intervalTime(interval.bounds[0])} → B ${intervalTime(interval.bounds[1])}`;
     const head = document.createElement('tr');
-    for (const title of ['序列', ...metrics.map(key => INTERVAL_METRICS[key])]) {
-      const th = document.createElement('th'); th.scope = 'col'; th.textContent = title; head.append(th);
+    for (const [index, title] of ['序列', 'A 值', 'B 值', ...metrics.map(key => INTERVAL_METRICS[key])].entries()) {
+      const th = document.createElement('th'); th.scope = 'col'; th.textContent = title;
+      if (index === 1 || index === 2) th.className = index === 1 ? 'interval-point-a' : 'interval-point-b';
+      head.append(th);
     }
     $('interval-table-head').replaceChildren(head);
     const body = document.createDocumentFragment();
@@ -396,7 +399,13 @@
       const row = document.createElement('tr'), name = document.createElement('th'), swatch = document.createElement('span');
       name.scope = 'row'; name.title = s.label; swatch.className = 'swatch'; swatch.style.background = s.color;
       name.append(swatch, document.createTextNode(s.label)); row.append(name);
-      const stat = interval.cache.stats[index];
+      endpoints.forEach((point, endpoint) => {
+        const cell = document.createElement('td'), value = point.values[columns[index]];
+        cell.className = endpoint ? 'interval-point-b' : 'interval-point-a'; cell.textContent = C.formatNumber(value);
+        cell.title = `${endpoint ? 'B' : 'A'} ${intervalTime(point.x)} · 第 ${point.sourceRow} 行${Number.isFinite(value) ? '' : ' · 无有效数值'}`;
+        row.append(cell);
+      });
+      const stat = metrics.length ? interval.cache.stats[index] : null;
       for (const key of metrics) {
         const cell = document.createElement('td'); cell.textContent = C.formatNumber(stat[key]);
         cell.title = stat.count ? `${stat.count.toLocaleString('zh-CN')} 个有效采样点` : '区间内无有效数值'; row.append(cell);
@@ -414,7 +423,7 @@
     $('interval-reset').disabled = !enabled;
     for (const id of ['interval-start', 'interval-end', 'interval-band']) $(id).hidden = true;
     if (!enabled) {
-      $('interval-summary').textContent = state.data ? '启用后拖动 A、B 竖线，勾选统计项查看结果' : '载入数据后可启用区间游标';
+      $('interval-summary').textContent = state.data ? '启用后显示 A、B 处数值，可另选区间统计项' : '载入数据后可启用区间游标';
       return;
     }
     initializeInterval();
