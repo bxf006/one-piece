@@ -7,8 +7,7 @@ const assets = new Map([
   ['/index.html', ['index.html', 'text/html']],
   ['/vendor/jszip.min.js', ['vendor/jszip.min.js', 'text/javascript']],
   ['/vendor/xlsx.full.min.js', ['vendor/xlsx.full.min.js', 'text/javascript']],
-  ['/configs/axes.json', ['configs/axes.json', 'application/json']],
-  ['/configs/regex.json', ['configs/regex.json', 'application/json']],
+  ['/configs/base.json', ['configs/base.json', 'application/json']],
   ['/configs/selection.json', ['configs/selection.json', 'application/json']]
 ]);
 const server = http.createServer((req, res) => {

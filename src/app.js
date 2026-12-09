@@ -8,14 +8,15 @@
     if (!element) throw new Error(`页面元素 #${id} 不存在`);
     return element;
   };
-  const CONFIG_LABELS = { axes: '坐标轴', regex: '标题正则', selection: '序列' };
-  const state = { workbook: null, data: null, selected: new Set(), configs: [], active: null, axisActive: null, regexActive: null, dirty: false, axisDirty: false, regexDirty: false, configType: 'selection', configNames: { axes: '', regex: '', selection: '' }, headerRule: null, filename: '', zoom: [0, 100], axes: [], axisLimits: {}, axisAssignments: {}, axisRegions: {}, busy: false, storageWarning: false };
+  const CONFIG_LABELS = { base: '基础', selection: '序列' };
+  const state = { workbook: null, data: null, selected: new Set(), configs: [], active: null, baseActive: null, dirty: false, baseDirty: false, configType: 'selection', configNames: { base: '', selection: '' }, headerRule: null, averageDecimals: null, filename: '', zoom: [0, 100], axes: [], axisLimits: {}, axisAssignments: {}, axisRegions: {}, busy: false, storageWarning: false };
   Object.assign(state, { cloudConfigs: [], activeSources: {}, lastChoices: {}, loadingConfigs: true, configBusy: false, storageReady: false, storageError: '', cloudMessage: '正在读取云端配置…' });
   let configsReady;
-  const activeKey = type => ({ axes: 'axisActive', regex: 'regexActive', selection: 'active' })[type];
-  const dirtyKey = type => ({ axes: 'axisDirty', regex: 'regexDirty', selection: 'dirty' })[type];
+  const activeKey = type => type === 'base' ? 'baseActive' : 'active';
+  const dirtyKey = type => type === 'base' ? 'baseDirty' : 'dirty';
   const hover = { following: false, labels: true, point: null };
   const interval = { enabled: false, bounds: null, metrics: new Set(), drag: null, cache: null, pending: false };
+  const intervalLayout = { collapsed: false, width: null, columns: {}, customColumns: false };
   const INTERVAL_METRICS = { max: '最大值', min: '最小值', mean: '平均值' };
   let hoverPending = false, hoverEpoch = 0, pointer = null;
   let toastTimer;
@@ -34,18 +35,6 @@
     const url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url; a.download = filename; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-  }
-  function legacyStore() {
-    const configs = [], last = {};
-    try {
-      const stored = localStorage.getItem('curve-explorer.configs.v2'), legacy = stored === null;
-      const data = JSON.parse((legacy ? localStorage.getItem('curve-explorer.configs.v1') : stored) || '[]');
-      if (Array.isArray(data)) for (const item of data) { try { C.splitConfig(item); configs.push(item); } catch { /* Preserve other valid old profiles. */ } }
-      const oldName = localStorage.getItem('curve-explorer.last-config.v1');
-      Object.assign(last, legacy ? { axes: oldName, selection: oldName } : JSON.parse(localStorage.getItem('curve-explorer.last-config.v2') || '{}'));
-    }
-    catch { /* IndexedDB still works when old localStorage is unavailable. */ }
-    return { configs, last };
   }
   function reconcileProfiles(source) {
     const profiles = source === 'cloud' ? state.cloudConfigs : state.configs;
@@ -72,9 +61,9 @@
     }
     $('config-name').value = state.configNames[state.configType];
     if (!C.defaultsReady) return;
-    const axes = state.axisActive || C.getDefaults('axes');
+    const axes = state.baseActive || C.getDefaults('base');
     $('time-mode').value = $('paste-time-mode').value = axes.timeMode; state.axisLimits = C.validateAxisLimits(axes.axisLimits); state.axisRegions = C.validateAxisRegions(axes.axisRegions);
-    state.headerRule = C.validateHeaderRule(state.regexActive?.headerRule || C.getDefaults('regex').headerRule);
+    state.headerRule = C.validateHeaderRule(axes.headerRule); state.averageDecimals = C.validateAverageDecimals(axes.averageDecimals);
   }
   async function refreshCloud(initial = false) {
     if (!initial) { await configsReady; if (state.busy || configLocked()) return; configBusy(true); }
@@ -93,7 +82,7 @@
   }
   async function initializeConfigs() {
     const local = async () => {
-      try { const old = legacyStore(); await configStore.migrate(old.configs, old.last); await reloadLocalProfiles(); }
+      try { await reloadLocalProfiles(); }
       catch (error) { state.storageError = `本地 IndexedDB 不可用：${error.message}`; }
     };
     await Promise.all([local(), refreshCloud(true)]);
@@ -164,7 +153,7 @@
       stage = '载入曲线';
       replaceData(workbook, '粘贴数据', 'Excel 粘贴数据', false, mode);
       $('time-mode').value = mode;
-      if (state.axisActive && state.axisActive.timeMode !== mode) { state.axisDirty = true; renderConfigs(); }
+      if (state.baseActive && state.baseActive.timeMode !== mode) { state.baseDirty = true; renderConfigs(); }
       $('series-search').value = ''; renderSeries();
       const missing = state.active ? state.active.selectedSeries.filter(s => !findConfigSeries(s)).length : 0;
       pasteStatus(`已载入 ${state.data.rows.length.toLocaleString('zh-CN')} 个时间点。粘贴内容保留，可修改后再次载入。`);
@@ -271,7 +260,7 @@
       }
     }
     const changed = [...new Set([...Object.keys(state.axisLimits), ...Object.keys(limits)])].some(id => state.axisLimits[id]?.min !== limits[id]?.min || state.axisLimits[id]?.max !== limits[id]?.max);
-    state.axisLimits = limits; if (changed) state.axisDirty = true;
+    state.axisLimits = limits; if (changed) state.baseDirty = true;
     renderChart(); renderConfigs(); $('axis-dialog').close();
     notify('坐标范围已更新。');
   }
@@ -351,9 +340,9 @@
     if (C.AXIS_GROUPS.some(group => {
       const previous = C.axisRegionFor(group, state.axisRegions), next = C.axisRegionFor(group, regions);
       return previous.start !== next.start || previous.end !== next.end;
-    })) state.axisDirty = true;
+    })) state.baseDirty = true;
     state.axisRegions = regions; renderSeries(); renderChart(); renderConfigs(); $('axis-region-dialog').close();
-    notify('坐标区域已应用；保存为坐标轴配置后可在下次加载时复用。');
+    notify('坐标区域已应用；保存为基础配置后可在下次加载时复用。');
   }
   function intervalTime(x) {
     const data = state.data;
@@ -373,34 +362,131 @@
       return state.data.rows[C.nearest(state.data.rows, x)].x;
     }).sort((a, b) => a - b);
   }
+  let intervalResizePending = false;
+  function intervalPanelLimits() {
+    const width = $('chart-body').clientWidth || chart.getWidth();
+    return [220, Math.max(220, width - 320)];
+  }
+  function syncIntervalPanel() {
+    const panel = $('interval-results'), toggle = $('interval-panel-toggle'), grip = $('interval-panel-resizer');
+    const collapsed = intervalLayout.collapsed, [min, max] = intervalPanelLimits();
+    panel.classList.toggle('interval-collapsed', collapsed); $('interval-results-content').hidden = collapsed;
+    toggle.textContent = collapsed ? '统计' : '收起'; toggle.title = collapsed ? '展开区间统计' : '收起区间统计';
+    toggle.setAttribute('aria-label', toggle.title); toggle.setAttribute('aria-expanded', String(!collapsed));
+    grip.hidden = collapsed || (window.innerWidth || 1280) <= 1100;
+    if (intervalLayout.width !== null) panel.style.width = `${intervalLayout.width}px`;
+    grip.setAttribute('aria-valuemin', min); grip.setAttribute('aria-valuemax', max);
+    const current = panel.getBoundingClientRect().width || intervalLayout.width || Math.min(600, ($('chart-body').clientWidth || chart.getWidth()) * .38);
+    grip.setAttribute('aria-valuenow', Math.round(Math.max(min, Math.min(max, current))));
+  }
+  function resizeIntervalChart() {
+    if (intervalResizePending) return;
+    intervalResizePending = true;
+    requestAnimationFrame(() => {
+      intervalResizePending = false; syncIntervalPanel();
+      if (!$('view-panel').hidden) { chart.resize(); refreshHover(); refreshInterval(); }
+    });
+  }
+  function bindIntervalResize(grip, options) {
+    let drag = null;
+    function apply(value) {
+      const [min, max] = options.limits();
+      options.set(Math.max(min, Math.min(max, Math.round(value))));
+    }
+    grip.onpointerdown = event => {
+      if (event.button !== 0) return;
+      event.preventDefault(); event.stopPropagation(); options.prepare?.(); grip.focus();
+      drag = { x: event.clientX, width: options.get(), pointerId: event.pointerId };
+      grip.setPointerCapture?.(event.pointerId);
+    };
+    grip.onpointermove = event => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      event.preventDefault(); event.stopPropagation();
+      apply(drag.width + (event.clientX - drag.x) * options.direction);
+    };
+    const release = event => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      drag = null;
+      if (grip.hasPointerCapture?.(event.pointerId)) grip.releasePointerCapture(event.pointerId);
+    };
+    grip.onpointerup = grip.onpointercancel = grip.onlostpointercapture = release;
+    grip.onkeydown = event => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault(); event.stopPropagation(); options.prepare?.();
+      const [min, max] = options.limits();
+      apply(event.key === 'Home' ? min : event.key === 'End' ? max : options.get() + (event.key === 'ArrowRight' ? 20 : -20) * options.direction);
+    };
+  }
+  function intervalColumnWidth(key) {
+    return intervalLayout.columns[key] || ({ name: 100, a: 120, b: 120, max: 80, min: 80, mean: 100 })[key];
+  }
+  function applyIntervalColumnWidths(keys) {
+    const columns = $('interval-table-columns').children, headers = $('interval-table-head').children[0]?.children;
+    let width = 0;
+    keys.forEach((key, index) => {
+      const value = intervalColumnWidth(key); width += value;
+      if (columns[index]) columns[index].style.width = `${value}px`;
+      const grip = headers?.[index]?.children[0];
+      if (grip) grip.setAttribute('aria-valuenow', value);
+    });
+    $('interval-table').style.width = `${width}px`;
+    $('interval-table').classList.toggle('interval-table-custom', intervalLayout.customColumns);
+  }
+  function freezeIntervalColumns(keys) {
+    if (intervalLayout.customColumns) return;
+    const headers = $('interval-table-head').children[0]?.children;
+    keys.forEach((key, index) => {
+      intervalLayout.columns[key] = Math.max(key === 'name' ? 80 : 48, Math.round(headers?.[index]?.getBoundingClientRect().width || intervalColumnWidth(key)));
+    });
+    intervalLayout.customColumns = true; applyIntervalColumnWidths(keys);
+  }
+  function appendIntervalTime(cell, x) {
+    const value = intervalTime(x), parts = state.data.kind === 'time' && /^(\d{4}-\d{2}-\d{2}) (.+)$/.exec(value);
+    if (parts) {
+      const date = document.createElement('span'), clock = document.createElement('span');
+      date.className = 'interval-date'; date.textContent = parts[1]; clock.className = 'interval-clock'; clock.textContent = parts[2];
+      cell.append(date, document.createTextNode('\n'), clock);
+    } else cell.textContent = value;
+    cell.title = value;
+  }
   function renderIntervalResults() {
     const metrics = Object.keys(INTERVAL_METRICS).filter(key => interval.metrics.has(key));
     const visible = interval.enabled && !!state.data && !!interval.bounds;
     const panel = $('interval-results');
     const changed = panel.hidden === visible; panel.hidden = !visible;
-    if (changed) requestAnimationFrame(() => { chart.resize(); refreshHover(); refreshInterval(); });
-    if (!visible) return;
+    if (changed) resizeIntervalChart();
+    syncIntervalPanel();
+    if (!visible || intervalLayout.collapsed) return;
     const data = state.data, series = selectedSeries(), columns = series.map(s => data.series.indexOf(s));
     const endpoints = interval.bounds.map(x => data.rows[C.nearest(data.rows, x)]);
-    const key = interval.bounds.join(':') + '|' + columns.join(':');
+    const key = [...interval.bounds].sort((a, b) => a - b).join(':') + '|' + columns.join(':');
     if (metrics.length && (interval.cache?.data !== data || interval.cache?.key !== key)) {
       interval.cache = { data, key, stats: C.intervalStats(data.rows, columns, ...interval.bounds) };
     }
     $('interval-results-range').textContent = 'A、B 列显示对应游标处各序列的数值';
-    const head = document.createElement('tr');
+    const head = document.createElement('tr'), columnKeys = ['name', 'a', 'b', ...metrics], columnGroup = document.createDocumentFragment();
     for (const [index, title] of ['序列', 'A 处值', 'B 处值', ...metrics.map(key => INTERVAL_METRICS[key])].entries()) {
       const th = document.createElement('th'); th.scope = 'col'; th.textContent = title;
       if (index === 1 || index === 2) th.className = index === 1 ? 'interval-point-a' : 'interval-point-b';
+      const key = columnKeys[index], min = key === 'name' ? 80 : 48, grip = document.createElement('span');
+      grip.className = 'interval-column-resizer'; grip.tabIndex = 0; grip.setAttribute('role', 'separator'); grip.setAttribute('aria-orientation', 'vertical');
+      grip.setAttribute('aria-label', `调整${title}列宽`); grip.setAttribute('aria-valuemin', min); grip.setAttribute('aria-valuemax', 1000);
+      grip.title = `拖动调整${title}列宽；左右方向键微调`;
+      bindIntervalResize(grip, {
+        direction: 1, limits: () => [min, 1000], prepare: () => freezeIntervalColumns(columnKeys), get: () => intervalColumnWidth(key),
+        set: width => { intervalLayout.columns[key] = width; applyIntervalColumnWidths(columnKeys); }
+      });
+      th.append(grip); columnGroup.append(document.createElement('col'));
       head.append(th);
     }
-    $('interval-table-head').replaceChildren(head);
+    $('interval-table-head').replaceChildren(head); $('interval-table-columns').replaceChildren(columnGroup); applyIntervalColumnWidths(columnKeys);
     const body = document.createDocumentFragment();
     const timeRow = document.createElement('tr'), timeName = document.createElement('th');
     timeRow.className = 'interval-time-row'; timeName.scope = 'row'; timeName.textContent = data.timeName || '时间';
     timeName.title = '横轴时间，仅显示 A、B 时刻，不参与区间数值统计'; timeRow.append(timeName);
     endpoints.forEach((point, endpoint) => {
       const cell = document.createElement('td'); cell.className = endpoint ? 'interval-point-b' : 'interval-point-a';
-      cell.textContent = intervalTime(point.x); cell.title = cell.textContent; timeRow.append(cell);
+      appendIntervalTime(cell, point.x); timeRow.append(cell);
     });
     for (const metric of metrics) {
       const cell = document.createElement('td'); cell.setAttribute('aria-label', '时间不参与' + INTERVAL_METRICS[metric] + '统计');
@@ -414,13 +500,13 @@
       endpoints.forEach((point, endpoint) => {
         const cell = document.createElement('td'), value = point.values[columns[index]];
         cell.className = endpoint ? 'interval-point-b' : 'interval-point-a'; cell.textContent = C.formatNumber(value);
-        cell.title = `${endpoint ? 'B' : 'A'} ${intervalTime(point.x)} · 第 ${point.sourceRow} 行${Number.isFinite(value) ? '' : ' · 无有效数值'}`;
+        cell.title = `${cell.textContent} · ${endpoint ? 'B' : 'A'} ${intervalTime(point.x)} · 第 ${point.sourceRow} 行${Number.isFinite(value) ? '' : ' · 无有效数值'}`;
         row.append(cell);
       });
       const stat = metrics.length ? interval.cache.stats[index] : null;
       for (const key of metrics) {
-        const cell = document.createElement('td'); cell.textContent = C.formatNumber(stat[key]);
-        cell.title = stat.count ? `${stat.count.toLocaleString('zh-CN')} 个有效采样点` : '区间内无有效数值'; row.append(cell);
+        const cell = document.createElement('td'); cell.textContent = key === 'mean' ? C.formatAverage(stat.mean, state.averageDecimals) : C.formatNumber(stat[key]);
+        cell.title = stat.count ? `${cell.textContent} · ${stat.count.toLocaleString('zh-CN')} 个有效采样点` : '区间内无有效数值'; row.append(cell);
       }
       body.append(row);
     });
@@ -442,7 +528,7 @@
     }
     initializeInterval();
     const bounds = interval.bounds, grid = state.plot, width = chart.getWidth(), height = chart.getHeight() - grid.top - grid.bottom;
-    const duration = $('interval-duration'), span = bounds[1] - bounds[0];
+    const duration = $('interval-duration'), span = Math.abs(bounds[1] - bounds[0]);
     duration.textContent = `A–B 时长 ${state.data.kind === 'category' ? '—' : C.formatDuration(state.data.kind === 'time' ? span : span * 1000)}`;
     duration.title = state.data.kind === 'category' ? '文本顺序没有时间单位，请选择日期或时间格式以显示时长' : state.data.kind === 'value' ? '格式为时:分:秒；普通数值时间按秒换算' : '格式为时:分:秒，有毫秒时保留三位；超过 24 小时不回绕';
     $('interval-summary').textContent = '拖动 A、B 竖线调整区间';
@@ -451,18 +537,19 @@
       const handle = $(id), x = pixels[index];
       handle.hidden = $('view-panel').hidden || !Number.isFinite(x) || x < grid.left - .5 || x > width - grid.right + .5;
       handle.style.left = `${x}px`; handle.style.top = `${grid.top}px`; handle.style.height = `${Math.max(0, height)}px`;
-      handle.setAttribute('aria-valuemin', index ? bounds[0] : state.data.domain[0]);
-      handle.setAttribute('aria-valuemax', index ? state.data.domain[1] : bounds[1]);
+      handle.setAttribute('aria-valuemin', state.data.domain[0]);
+      handle.setAttribute('aria-valuemax', state.data.domain[1]);
       handle.setAttribute('aria-valuenow', bounds[index]); handle.setAttribute('aria-valuetext', intervalTime(bounds[index]));
+      handle.classList.toggle('coincident', Math.abs(pixels[0] - pixels[1]) < 20);
     });
-    const left = Math.max(grid.left, pixels[0]), right = Math.min(width - grid.right, pixels[1]);
+    const left = Math.max(grid.left, Math.min(...pixels)), right = Math.min(width - grid.right, Math.max(...pixels));
     const band = $('interval-band'); band.hidden = $('view-panel').hidden || !Number.isFinite(left + right) || right <= left;
     band.style.left = `${left}px`; band.style.top = `${grid.top}px`; band.style.width = `${Math.max(0, right - left)}px`; band.style.height = `${Math.max(0, height)}px`;
   }
   function moveInterval(index, x) {
     if (!interval.enabled || !state.data || !interval.bounds) return;
     const snapped = state.data.rows[C.nearest(state.data.rows, x)].x;
-    interval.bounds[index] = index ? Math.max(interval.bounds[0], snapped) : Math.min(interval.bounds[1], snapped);
+    interval.bounds[index] = snapped;
     refreshInterval();
     if (!interval.pending) {
       interval.pending = true;
@@ -491,8 +578,8 @@
       if (!interval.enabled || !state.data || !interval.bounds) return;
       const current = interval.bounds[index], domain = state.data.domain;
       let next = current;
-      if (event.key === 'Home') next = index ? interval.bounds[0] : domain[0];
-      else if (event.key === 'End') next = index ? domain[1] : interval.bounds[1];
+      if (event.key === 'Home') next = domain[0];
+      else if (event.key === 'End') next = domain[1];
       else if (['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp'].includes(event.key)) {
         const forward = event.key === 'ArrowRight' || event.key === 'ArrowUp';
         let closest = forward ? Infinity : -Infinity;
@@ -575,11 +662,11 @@
     if (d.detected === 'text') warnings.push('时间未转为数值，当前按文本原始顺序等距显示，可手动更改时间格式');
     $('data-notice').textContent = warnings.join('；'); $('data-notice').hidden = !warnings.length;
   }
-  function replaceData(workbook, sheet, filename, keepSelection = false, mode = keepSelection ? $('time-mode').value : state.axisActive?.timeMode || $('time-mode').value) {
+  function replaceData(workbook, sheet, filename, keepSelection = false, mode = keepSelection ? $('time-mode').value : state.baseActive?.timeMode || $('time-mode').value) {
     const data = C.readSheet(workbook, sheet, XLSX, mode, state.headerRule); // Parse before changing current state.
     clearHover(); resetInterval();
     const oldSelection = state.selected;
-    if (!keepSelection) { const axes = state.axisActive || C.getDefaults('axes'); state.axisLimits = C.validateAxisLimits(axes.axisLimits); state.axisRegions = C.validateAxisRegions(axes.axisRegions); state.axisAssignments = {}; state.dirty = false; state.axisDirty = !!state.axisActive && state.axisActive.timeMode !== mode; }
+    if (!keepSelection) { const axes = state.baseActive || C.getDefaults('base'); state.axisLimits = C.validateAxisLimits(axes.axisLimits); state.axisRegions = C.validateAxisRegions(axes.axisRegions); state.axisAssignments = {}; state.dirty = false; state.baseDirty ||= !!state.baseActive && state.baseActive.timeMode !== mode; }
     state.workbook = workbook; state.data = data; state.filename = filename; state.zoom = [0, 100]; state.lastMode = mode;
     state.selected = keepSelection ? new Set(data.series.filter(s => oldSelection.has(s.key)).map(s => s.key)) : new Set();
     $('time-mode').value = mode;
@@ -593,7 +680,12 @@
     clearHover(); resetInterval(true);
     state.workbook = state.data = null;
     state.selected = new Set(); state.axes = []; state.axisLimits = {}; state.axisAssignments = {}; state.axisRegions = {}; state.zoom = [0, 100];
-    state.filename = ''; state.dirty = state.axisDirty = false; state.lastMode = state.axisActive?.timeMode || (C.defaultsReady ? C.getDefaults('axes').timeMode : '');
+    state.filename = ''; state.dirty = state.baseDirty = false; state.lastMode = state.baseActive?.timeMode || (C.defaultsReady ? C.getDefaults('base').timeMode : '');
+    if (C.defaultsReady) {
+      const base = state.baseActive || C.getDefaults('base');
+      state.axisLimits = C.validateAxisLimits(base.axisLimits); state.axisRegions = C.validateAxisRegions(base.axisRegions);
+      state.headerRule = C.validateHeaderRule(base.headerRule); state.averageDecimals = base.averageDecimals;
+    }
     hover.following = false; hover.labels = true;
     for (const id of ['series-search', 'data-input', 'paste-input']) $(id).value = '';
     $('config-name').value = state.configNames[state.configType];
@@ -653,8 +745,10 @@
     $('export-configs').disabled ||= !C.defaultsReady;
     $('axis-region-settings').disabled = $('regex-settings').disabled = locked || !C.defaultsReady;
     $('refresh-cloud').disabled = locked;
-    $('axis-region-settings').hidden = type !== 'axes';
-    $('regex-settings').hidden = type !== 'regex';
+    $('axis-region-settings').hidden = $('regex-settings').hidden = $('average-decimals-field').hidden = type !== 'base';
+    $('average-decimals').disabled = $('average-decimals-reset').disabled = locked || !C.defaultsReady;
+    $('average-decimals').value = state.averageDecimals === null ? '' : String(state.averageDecimals);
+    $('average-decimals').setAttribute('aria-invalid', 'false'); $('average-decimals-error').textContent = '';
     function list(profiles, source, target) {
       const fragment = document.createDocumentFragment();
       for (const config of profiles) {
@@ -663,7 +757,7 @@
       const select = document.createElement('button'); select.className = 'config-choice';
       select.disabled = locked; select.setAttribute('aria-pressed', chosen ? 'true' : 'false');
       const name = document.createElement('span'); name.textContent = config.name + (chosen && dirty ? ' · 已修改' : ''); name.title = name.textContent;
-      const count = document.createElement('small'); count.textContent = type === 'selection' ? `${config.selectedSeries.length} 勾选 · ${config.seriesAxes.length} 分配` : type === 'axes' ? '轴' : config.headerRule.enabled ? '启用' : '停用';
+      const count = document.createElement('small'); count.textContent = type === 'selection' ? `${config.selectedSeries.length} 勾选 · ${config.seriesAxes.length} 分配` : `均值 ${config.averageDecimals} 位`;
       select.append(name, count); select.addEventListener('click', () => applyConfig(config, source)); row.append(select);
       if (source === 'local') {
         const remove = document.createElement('button'); remove.className = 'remove-config'; remove.textContent = '×'; remove.disabled = locked || !state.storageReady; remove.setAttribute('aria-label', `删除本地配置 ${config.name}`); remove.title = '从本地 IndexedDB 删除此项';
@@ -723,26 +817,30 @@
     await configsReady; if (state.busy || configLocked()) return;
     configBusy(true);
     try {
-      // Validate/reparse before persisting the selection or changing the plot.
-      const data = config.type === 'axes' && state.data && config.timeMode !== state.lastMode ? C.readSheet(state.workbook, state.data.sheetName, XLSX, config.timeMode, state.headerRule) : null;
+      config = C.validateProfile(config);
+      const timeChanged = config.type === 'base' && state.data && config.timeMode !== state.lastMode;
+      // Prepare every base field before committing a choice or mutating the current chart.
+      const data = config.type === 'base' && state.data ? (timeChanged ? C.readSheet(state.workbook, state.data.sheetName, XLSX, config.timeMode, config.headerRule) : C.renameHeaders(state.data, config.headerRule)) : null;
       let remembered = false;
       if (state.storageReady) {
         try { await configStore.select(config.type, { source, name: config.name }); remembered = true; state.lastChoices[config.type] = { source, name: config.name }; }
-        catch (error) { state.storageError = `无法记住配置选择：${error.message}`; }
+        catch (error) { state.storageError = '无法记住配置选择：' + error.message; }
       }
       let missing = [];
-      if (config.type === 'regex') applyHeaderRule(config.headerRule);
-      else if (config.type === 'axes') {
-        if (data) { replaceCurrentHeaders(data); state.zoom = [0, 100]; }
-        state.axisLimits = C.validateAxisLimits(config.axisLimits); state.axisRegions = C.validateAxisRegions(config.axisRegions);
+      if (config.type === 'base') {
+        if (data) replaceCurrentHeaders(data);
+        if (timeChanged) { state.zoom = [0, 100]; resetInterval(); }
+        state.axisLimits = config.axisLimits; state.axisRegions = config.axisRegions;
+        state.headerRule = config.headerRule; state.averageDecimals = config.averageDecimals;
         $('time-mode').value = $('paste-time-mode').value = config.timeMode; state.lastMode = config.timeMode;
+        resetPastePreview();
       } else if (state.data) missing = matchConfig(config);
       state[activeKey(config.type)] = config; state[dirtyKey(config.type)] = false;
       state.activeSources[config.type] = source;
       state.configNames[config.type] = config.name; $('config-name').value = config.name;
       updateSummary(); renderSeries(); renderChart(); renderConfigs();
-      if (!missing.length) notify(`已${state.data ? '应用' : '选择'}${source === 'cloud' ? '云端' : '本地'}${CONFIG_LABELS[config.type]}配置“${config.name}”。${remembered ? '' : '当前选择未能保存到本地数据库。'}`, !remembered);
-    } catch (error) { notify(`配置未应用：${error.message}`, true); }
+      if (!missing.length) notify('已' + (state.data ? '应用' : '选择') + (source === 'cloud' ? '云端' : '本地') + CONFIG_LABELS[config.type] + '配置“' + config.name + '”。' + (remembered ? '' : '当前选择未能保存到本地数据库。'), !remembered);
+    } catch (error) { notify('配置未应用：' + error.message, true); }
     finally { configBusy(false); }
   }
   async function saveLocalConfig() {
@@ -750,13 +848,14 @@
     if (!state.storageReady) return notify('本地 IndexedDB 不可用，配置未保存。', true);
     if (!C.defaultsReady) return notify('请先成功读取 configs 中的默认配置。', true);
     const type = state.configType;
+    if (type === 'base' && $('average-decimals').getAttribute('aria-invalid') === 'true') return notify('请先修正平均值小数位数。', true);
     if (type === 'selection' && !state.data) return notify('请先载入数据，再保存序列配置。', true);
     const name = $('config-name').value.trim() || `${CONFIG_LABELS[type]}配置 ${state.configs.filter(c => c.type === type).length + 1}`;
     const identity = s => ({ name: s.name, occurrence: s.occurrence, sourceName: s.sourceName, sourceOccurrence: s.sourceOccurrence });
-    const fields = type === 'regex' ? { headerRule: state.headerRule } : type === 'selection' ? {
+    const fields = type === 'selection' ? {
       selectedSeries: selectedSeries().map(s => ({ ...identity(s), color: s.color })),
       seriesAxes: state.data.series.filter(s => state.axisAssignments[s.key]).map(s => ({ ...identity(s), axisId: state.axisAssignments[s.key] }))
-    } : { timeMode: $('time-mode').value, axisLimits: state.axisLimits, axisRegions: state.axisRegions };
+    } : { timeMode: $('time-mode').value, axisLimits: state.axisLimits, axisRegions: state.axisRegions, headerRule: state.headerRule, averageDecimals: state.averageDecimals };
     let config;
     try { config = C.validateProfile({ schema: 'curve-viewer', version: 2, type, name, ...fields }); } catch (error) { notify(error.message, true); return; }
     configBusy(true);
@@ -804,6 +903,16 @@
     } catch (error) { state.storageError = `本地配置读取失败：${error.message}`; notify(state.storageError, true); }
     finally { $('config-input').value = ''; configBusy(false); }
   }
+  function applyAverageDecimals() {
+    if (state.busy || configLocked() || !C.defaultsReady) return;
+    const input = $('average-decimals');
+    try {
+      const decimals = C.validateAverageDecimals(input.value.trim() === '' ? NaN : Number(input.value));
+      if (decimals !== state.averageDecimals) state.baseDirty = true;
+      state.averageDecimals = decimals; input.setAttribute('aria-invalid', 'false'); $('average-decimals-error').textContent = '';
+      renderIntervalResults(); renderConfigs();
+    } catch (error) { input.setAttribute('aria-invalid', 'true'); $('average-decimals-error').textContent = error.message; }
+  }
   function regexDraft() { return C.validateHeaderRule({ enabled: $('regex-enabled').checked, pattern: $('regex-pattern').value, flags: $('regex-flags').value, replacement: $('regex-replacement').value }); }
   function previewRegex() {
     try {
@@ -824,9 +933,9 @@
     event.preventDefault(); if (state.busy) return;
     try {
       const rule = regexDraft(), changed = JSON.stringify(rule) !== JSON.stringify(state.headerRule);
-      applyHeaderRule(rule); if (changed) state.regexDirty = true;
+      applyHeaderRule(rule); if (changed) state.baseDirty = true;
       updateSummary(); renderSeries(); renderChart(); renderConfigs(); $('regex-dialog').close();
-      notify('标题规则已应用，保存为标题正则配置后可复用。');
+      notify('标题规则已应用，保存为基础配置后可复用。');
     } catch (error) { $('regex-error').textContent = error.message; }
   }
   function insidePlot(event) {
@@ -892,7 +1001,13 @@
     event.preventDefault(); hover.labels = !hover.labels; refreshHover(); updateHoverStatus();
   });
   chart.on('datazoom', event => { const z = event.batch?.[0] || event; state.zoom = [z.start ?? state.zoom[0], z.end ?? state.zoom[1]]; cancelHoverMove(); refreshHover(); refreshInterval(); });
-  new ResizeObserver(() => { if (!$('view-panel').hidden) { chart.resize(); refreshHover(); refreshInterval(); } }).observe($('chart'));
+  new ResizeObserver(() => { if (!$('view-panel').hidden) resizeIntervalChart(); }).observe($('chart'));
+  $('interval-panel-toggle').onclick = () => { intervalLayout.collapsed = !intervalLayout.collapsed; renderIntervalResults(); resizeIntervalChart(); };
+  bindIntervalResize($('interval-panel-resizer'), {
+    direction: -1, limits: intervalPanelLimits,
+    get: () => $('interval-results').getBoundingClientRect().width || intervalLayout.width || Math.min(600, ($('chart-body').clientWidth || chart.getWidth()) * .38),
+    set: width => { intervalLayout.width = width; $('interval-results').style.width = `${width}px`; resizeIntervalChart(); }
+  });
   bindIntervalHandle('interval-start', 0); bindIntervalHandle('interval-end', 1);
   $('interval-enabled').onchange = () => {
     interval.enabled = $('interval-enabled').checked; interval.drag = null;
@@ -930,9 +1045,9 @@
   };
   $('time-mode').onchange = () => {
     if (!state.data) return;
-    const previousMode = state.lastMode || 'auto', oldDirty = state.axisDirty;
-    try { state.axisDirty = true; replaceData(state.workbook, state.data.sheetName, state.filename, true); state.lastMode = $('time-mode').value; }
-    catch (error) { $('time-mode').value = previousMode; state.axisDirty = oldDirty; notify(error.message, true); }
+    const previousMode = state.lastMode || 'auto', oldDirty = state.baseDirty;
+    try { state.baseDirty = true; replaceData(state.workbook, state.data.sheetName, state.filename, true); state.lastMode = $('time-mode').value; }
+    catch (error) { $('time-mode').value = previousMode; state.baseDirty = oldDirty; notify(error.message, true); }
   };
   $('reset-zoom').onclick = () => { if (!state.data) return; state.zoom = [0, 100]; chart.dispatchAction({ type: 'dataZoom', start: 0, end: 100 }); refreshHover(); };
   $('clear-data').onclick = clearData;
@@ -955,6 +1070,8 @@
   $('export-configs').onclick = exportLocalType;
   $('refresh-cloud').onclick = () => refreshCloud();
   for (const type of C.CONFIG_TYPES) $('config-tab-' + type).onclick = () => switchConfigType(type);
+  $('average-decimals').onchange = applyAverageDecimals;
+  $('average-decimals-reset').onclick = () => { $('average-decimals').value = String(C.getDefaults('base').averageDecimals); applyAverageDecimals(); };
   $('regex-settings').onclick = openRegex;
   $('regex-form').onsubmit = applyRegex;
   $('regex-cancel').onclick = () => $('regex-dialog').close();

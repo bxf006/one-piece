@@ -34,7 +34,7 @@ test('clipboard supports explicit numeric, Excel and Unix time modes and reusabl
   assert.equal(data('时间\t值\n46023.5\t4', 'excel').rows[0].x, Date.UTC(2026, 0, 1, 12));
   assert.equal(data('时间\t值\n1767225600\t4', 'unix-s').rows[0].x, 1767225600000);
   const d = data('时间\t值\n1\t4');
-  const config = C.validateConfig({ schema: 'curve-viewer', version: 1, name: '粘贴配置', selectedSeries: [{ name: '值', occurrence: 1 }], timeMode: 'auto' });
+  const config = C.validateProfile({ schema: 'curve-viewer', version: 2, type: 'selection', name: '粘贴配置', selectedSeries: [{ name: '值', occurrence: 1 }] });
   assert.equal(d.series[0].key, C.keyOf(config.selectedSeries[0].name, config.selectedSeries[0].occurrence));
 });
 

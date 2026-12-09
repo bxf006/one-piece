@@ -23,5 +23,553 @@
       "lightness": 44
     }
   },
-  "configs": []
+  "configs": [
+    {
+      "schema": "curve-viewer",
+      "version": 2,
+      "type": "selection",
+      "name": "性能测试",
+      "selectedSeries": [
+        {
+          "name": "室内干球(℃)",
+          "occurrence": 1,
+          "color": "#5465e8",
+          "sourceName": "室内干球(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "室内湿球(℃)",
+          "occurrence": 1,
+          "color": "#16a58e",
+          "sourceName": "室内湿球(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "大流量(m³/h)",
+          "occurrence": 1,
+          "color": "#8e65d3",
+          "sourceName": "大流量(m³/h)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "大小流量进水温度(℃)",
+          "occurrence": 1,
+          "color": "#2e9dce",
+          "sourceName": "大小流量进水温度(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "大小流量出水温度(℃)",
+          "occurrence": 1,
+          "color": "#b08046",
+          "sourceName": "大小流量出水温度(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "大小流量水压差(kPa)",
+          "occurrence": 1,
+          "color": "#cf58b3",
+          "sourceName": "大小流量水压差(kPa)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "1#水能力(W)",
+          "occurrence": 1,
+          "color": "hsl(283, 62%, 44%)",
+          "sourceName": "1#水能力(W)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "1#被测机功率(W)",
+          "occurrence": 1,
+          "color": "hsl(28, 62%, 44%)",
+          "sourceName": "1#被测机功率(W)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "1#EER/COP(W/W)",
+          "occurrence": 1,
+          "color": "hsl(355, 62%, 44%)",
+          "sourceName": "1#EER/COP(W/W)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "排气(℃)",
+          "occurrence": 1,
+          "color": "hsl(23, 62%, 44%)",
+          "sourceName": "排气(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "回气(℃)",
+          "occurrence": 1,
+          "color": "hsl(161, 62%, 44%)",
+          "sourceName": "回气(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "主板换进(℃)",
+          "occurrence": 1,
+          "color": "hsl(298, 62%, 44%)",
+          "sourceName": "主板换进(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "主板换出(℃)",
+          "occurrence": 1,
+          "color": "hsl(76, 62%, 44%)",
+          "sourceName": "主板换出(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "过冷进(℃)",
+          "occurrence": 1,
+          "color": "hsl(213, 62%, 44%)",
+          "sourceName": "过冷进(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "过冷出(℃)",
+          "occurrence": 1,
+          "color": "hsl(351, 62%, 44%)",
+          "sourceName": "过冷出(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "增焓进(℃)",
+          "occurrence": 1,
+          "color": "hsl(128, 62%, 44%)",
+          "sourceName": "增焓进(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "增焓出(℃)",
+          "occurrence": 1,
+          "color": "hsl(266, 62%, 44%)",
+          "sourceName": "增焓出(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "蒸发器进-1 上(℃)",
+          "occurrence": 1,
+          "color": "hsl(43, 62%, 44%)",
+          "sourceName": "蒸发器进-1 上(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "蒸发器进-3(℃)",
+          "occurrence": 1,
+          "color": "hsl(181, 62%, 44%)",
+          "sourceName": "蒸发器进-3(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "蒸发器进-4(℃)",
+          "occurrence": 1,
+          "color": "hsl(318, 62%, 44%)",
+          "sourceName": "蒸发器进-4(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "蒸发器进-6 下(℃)",
+          "occurrence": 1,
+          "color": "hsl(96, 62%, 44%)",
+          "sourceName": "蒸发器进-6 下(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "蒸发器出-1 上(℃)",
+          "occurrence": 1,
+          "color": "hsl(233, 62%, 44%)",
+          "sourceName": "蒸发器出-1 上(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "蒸发器出-2(℃)",
+          "occurrence": 1,
+          "color": "hsl(11, 62%, 44%)",
+          "sourceName": "蒸发器出-2(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "蒸发器出-3(℃)",
+          "occurrence": 1,
+          "color": "hsl(148, 62%, 44%)",
+          "sourceName": "蒸发器出-3(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "蒸发器出-4(℃)",
+          "occurrence": 1,
+          "color": "hsl(286, 62%, 44%)",
+          "sourceName": "蒸发器出-4(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "蒸发器出-5(℃)",
+          "occurrence": 1,
+          "color": "hsl(63, 62%, 44%)",
+          "sourceName": "蒸发器出-5(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "蒸发器出-6 下(℃)",
+          "occurrence": 1,
+          "color": "hsl(201, 62%, 44%)",
+          "sourceName": "蒸发器出-6 下(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "蒸发器总出(℃)",
+          "occurrence": 1,
+          "color": "hsl(338, 62%, 44%)",
+          "sourceName": "蒸发器总出(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "出风(℃)",
+          "occurrence": 1,
+          "color": "hsl(116, 62%, 44%)",
+          "sourceName": "出风(℃)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "1#修正后水能力(W)",
+          "occurrence": 1,
+          "color": "hsl(143, 62%, 44%)",
+          "sourceName": "1#修正后水能力(W)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "1#修正后被测机功率(W)",
+          "occurrence": 1,
+          "color": "hsl(281, 62%, 44%)",
+          "sourceName": "1#修正后被测机功率(W)",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "1#修正后EER/COP(W/W)",
+          "occurrence": 1,
+          "color": "hsl(58, 62%, 44%)",
+          "sourceName": "1#修正后EER/COP(W/W)",
+          "sourceOccurrence": 1
+        }
+      ],
+      "seriesAxes": []
+    },
+    {
+      "schema": "curve-viewer",
+      "version": 2,
+      "type": "selection",
+      "name": "监控数据",
+      "selectedSeries": [
+        {
+          "name": "运行状态[1]",
+          "occurrence": 1,
+          "color": "hsl(263, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/运行状态 (ID 34016) [1]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "一次侧水压[bar]",
+          "occurrence": 1,
+          "color": "hsl(315, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/一次侧水压 (ID 34081) [bar]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "室外环境温度[℃]",
+          "occurrence": 1,
+          "color": "hsl(93, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/室外环境温度 (ID 34084) [℃]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "四通阀状态[1]",
+          "occurrence": 1,
+          "color": "hsl(230, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/四通阀状态 (ID 34087) [1]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "板换进水温度[℃]",
+          "occurrence": 1,
+          "color": "hsl(283, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/板换进水温度 (ID 34090) [℃]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "板换出水温度[℃]",
+          "occurrence": 1,
+          "color": "hsl(60, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/板换出水温度 (ID 34091) [℃]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "外盘管温度[℃]",
+          "occurrence": 1,
+          "color": "hsl(198, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/外盘管温度 (ID 34092) [℃]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "压缩机回气温度[℃]",
+          "occurrence": 1,
+          "color": "hsl(335, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/压缩机回气温度 (ID 34093) [℃]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "压缩机排气温度[℃]",
+          "occurrence": 1,
+          "color": "hsl(113, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/压缩机排气温度 (ID 34094) [℃]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "板换氟路出口温度[℃]",
+          "occurrence": 1,
+          "color": "hsl(250, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/板换氟路出口温度 (ID 34095) [℃]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "经济器辅路进口温度[℃]",
+          "occurrence": 1,
+          "color": "hsl(28, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/经济器辅路进口温度 (ID 34096) [℃]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "经济器辅路出口温度[℃]",
+          "occurrence": 1,
+          "color": "hsl(165, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/经济器辅路出口温度 (ID 34097) [℃]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "主路电子膨胀阀开度[P]",
+          "occurrence": 1,
+          "color": "hsl(303, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/主路电子膨胀阀开度 (ID 34098) [P]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "经济器辅路电子膨胀阀开度[P]",
+          "occurrence": 1,
+          "color": "hsl(80, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/经济器辅路电子膨胀阀开度 (ID 34099) [P]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "压缩机回气口压力[bar]",
+          "occurrence": 1,
+          "color": "hsl(218, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/压缩机回气口压力 (ID 34100) [bar]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "压缩机排气口压力[bar]",
+          "occurrence": 1,
+          "color": "hsl(355, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/压缩机排气口压力 (ID 34101) [bar]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "蒸发温度[℃]",
+          "occurrence": 1,
+          "color": "hsl(133, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/蒸发温度 (ID 34102) [℃]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "冷凝温度[℃]",
+          "occurrence": 1,
+          "color": "hsl(270, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/冷凝温度 (ID 34103) [℃]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "回气过热度[℃]",
+          "occurrence": 1,
+          "color": "hsl(48, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/回气过热度 (ID 34104) [℃]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "排气过热度[℃]",
+          "occurrence": 1,
+          "color": "hsl(185, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/排气过热度 (ID 34105) [℃]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "风机1转速[rpm]",
+          "occurrence": 1,
+          "color": "hsl(323, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/风机1转速 (ID 34107) [rpm]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "压缩机频率[Hz]",
+          "occurrence": 1,
+          "color": "hsl(100, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/压缩机频率 (ID 34109) [Hz]",
+          "sourceOccurrence": 1
+        }
+      ],
+      "seriesAxes": []
+    },
+    {
+      "schema": "curve-viewer",
+      "version": 2,
+      "type": "selection",
+      "name": "监控调节状态",
+      "selectedSeries": [
+        {
+          "name": "主路电子膨胀阀开度[P]",
+          "occurrence": 1,
+          "color": "hsl(303, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/主路电子膨胀阀开度 (ID 34098) [P]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "经济器辅路电子膨胀阀开度[P]",
+          "occurrence": 1,
+          "color": "hsl(80, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/经济器辅路电子膨胀阀开度 (ID 34099) [P]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "风机1转速[rpm]",
+          "occurrence": 1,
+          "color": "hsl(323, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/风机1转速 (ID 34107) [rpm]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "压缩机频率[Hz]",
+          "occurrence": 1,
+          "color": "hsl(100, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/压缩机频率 (ID 34109) [Hz]",
+          "sourceOccurrence": 1
+        }
+      ],
+      "seriesAxes": []
+    },
+    {
+      "schema": "curve-viewer",
+      "version": 2,
+      "type": "selection",
+      "name": "故障查看",
+      "selectedSeries": [
+        {
+          "name": "告警1[1]",
+          "occurrence": 1,
+          "color": "#5465e8",
+          "sourceName": "HPODU/EKP6830198684/告警1 (ID 34000) [1]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "告警2[1]",
+          "occurrence": 1,
+          "color": "#16a58e",
+          "sourceName": "HPODU/EKP6830198684/告警2 (ID 34001) [1]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "告警3[1]",
+          "occurrence": 1,
+          "color": "#e29533",
+          "sourceName": "HPODU/EKP6830198684/告警3 (ID 34002) [1]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "告警4[1]",
+          "occurrence": 1,
+          "color": "#df6680",
+          "sourceName": "HPODU/EKP6830198684/告警4 (ID 34003) [1]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "告警5[1]",
+          "occurrence": 1,
+          "color": "#8e65d3",
+          "sourceName": "HPODU/EKP6830198684/告警5 (ID 34004) [1]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "告警6[1]",
+          "occurrence": 1,
+          "color": "#2e9dce",
+          "sourceName": "HPODU/EKP6830198684/告警6 (ID 34005) [1]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "告警7[1]",
+          "occurrence": 1,
+          "color": "#b08046",
+          "sourceName": "HPODU/EKP6830198684/告警7 (ID 34006) [1]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "告警8[1]",
+          "occurrence": 1,
+          "color": "#cf58b3",
+          "sourceName": "HPODU/EKP6830198684/告警8 (ID 34007) [1]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "告警9[1]",
+          "occurrence": 1,
+          "color": "#7c992f",
+          "sourceName": "HPODU/EKP6830198684/告警9 (ID 34008) [1]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "告警10[1]",
+          "occurrence": 1,
+          "color": "#566c8c",
+          "sourceName": "HPODU/EKP6830198684/告警10 (ID 34009) [1]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "告警11[1]",
+          "occurrence": 1,
+          "color": "hsl(295, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/告警11 (ID 34010) [1]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "告警12[1]",
+          "occurrence": 1,
+          "color": "hsl(73, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/告警12 (ID 34011) [1]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "告警13[1]",
+          "occurrence": 1,
+          "color": "hsl(210, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/告警13 (ID 34012) [1]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "告警14[1]",
+          "occurrence": 1,
+          "color": "hsl(348, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/告警14 (ID 34013) [1]",
+          "sourceOccurrence": 1
+        },
+        {
+          "name": "告警15[1]",
+          "occurrence": 1,
+          "color": "hsl(125, 62%, 44%)",
+          "sourceName": "HPODU/EKP6830198684/告警15 (ID 34014) [1]",
+          "sourceOccurrence": 1
+        }
+      ],
+      "seriesAxes": []
+    }
+  ]
 }

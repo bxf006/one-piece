@@ -11,6 +11,8 @@ const { makePMSD, FILENAME } = require('./pmsd-fixture.cjs');
 const { X, excelBook, excelBytes } = require('./excel-fixture.cjs');
 const R = require('../src/config-store.js');
 const { IDBFactory } = require('fake-indexeddb');
+const baseProfile = (name, fields = {}) => C.validateProfile({ schema: 'curve-viewer', version: 2, type: 'base', name, ...C.getDefaults('base'), ...fields });
+
 
 async function setup(configs = [], lastConfigName = '', options = {}) {
   const runtime = { TextEncoder, TextDecoder };
@@ -28,14 +30,14 @@ async function setup(configs = [], lastConfigName = '', options = {}) {
     return { ...response, text: async () => JSON.stringify(Array.isArray(data) ? { ...documents[type], configs: data } : data) };
   };
   let focused;
-  const stored = new Map([['curve-explorer.configs.v1', JSON.stringify(configs)], ['curve-explorer.last-config.v1', lastConfigName]]);
-  if (configs.some(c => c.version === 2) || typeof lastConfigName === 'object') {
-    stored.set('curve-explorer.configs.v2', JSON.stringify(configs));
-    stored.set('curve-explorer.last-config.v2', JSON.stringify(typeof lastConfigName === 'object' ? lastConfigName : { selection: lastConfigName }));
-  }
   const downloads = [], downloadNames = [];
   const idb = Object.hasOwn(options, 'indexedDB') ? options.indexedDB : new IDBFactory();
   const repository = appStore.create(idb);
+  if (configs.length) {
+    await repository.putMany(configs);
+    const last = typeof lastConfigName === 'object' ? lastConfigName : { selection: lastConfigName };
+    for (const type of appCore.CONFIG_TYPES) if (last[type] && configs.some(c => c.type === type && c.name === last[type])) await repository.select(type, { source: 'local', name: last[type] });
+  }
   let cached = {configs:[],last:{}};
   const store = { ...repository, snapshot: async () => { cached = await repository.snapshot(); return cached; }, select: async (...args) => { await repository.select(...args); cached = await repository.snapshot(); } }; 
   let deferFrames = false, nextFrame = 0, onResize;
@@ -87,7 +89,6 @@ async function setup(configs = [], lastConfigName = '', options = {}) {
     CurveConfigStore: { ...appStore, create: () => store }, indexedDB: idb, location: { protocol: options.protocol || 'https:' }, fetch: fetchCloud, AbortController,
     document: { body: new Element('body'), getElementById: id => elements.get(id) || null, createElement: tag => new Element(tag), createDocumentFragment: () => new Element('fragment'), createTextNode: text => ({ textContent: String(text) }) },
     console: { error: (...args) => errors.push(args) },
-    localStorage: { getItem: key => stored.get(key) ?? null, setItem(key, value) { stored.set(key, value); } },
     Blob, URL: { createObjectURL(blob) { downloads.push(blob); return 'blob:test'; }, revokeObjectURL() {} },
     ResizeObserver: class { constructor(callback) { onResize = callback; } observe() {} },
     requestAnimationFrame(callback) { const id = ++nextFrame; if (deferFrames) frames.set(id, callback); else callback(); return id; },
@@ -133,13 +134,13 @@ test('interval cursors show only checked statistics and use valid samples includ
   assert.deepEqual(get('interval-table-head').children[0].children.map(cell => cell.textContent), ['序列', 'A 处值', 'B 处值']);
   checkInterval(get, 'max'); checkInterval(get, 'min'); checkInterval(get, 'mean');
   assert.equal(get('interval-results').hidden, false);
-  assert.deepEqual(intervalCells(get), [['6', '-2', '2'], ['8', '0', '4'], ['—', '—', '—']]);
+  assert.deepEqual(intervalCells(get), [['6', '-2', '2.000'], ['8', '0', '4.000'], ['—', '—', '—']]);
   assert.match(get('interval-table-body').children[1].children[5].title, /3 个有效采样点/);
   checkInterval(get, 'min', false);
-  assert.deepEqual(intervalCells(get)[0], ['6', '2']);
+  assert.deepEqual(intervalCells(get)[0], ['6', '2.000']);
   const start = get('interval-start'), event = { button: 0, pointerId: 1, clientX: 100 + chart.convertToPixel({}, 0), clientY: 200, preventDefault() {}, stopPropagation() {} };
   start.onpointerdown(event); start.onpointermove(event); start.onpointerup(event);
-  assert.deepEqual(intervalCells(get)[0], ['100', '26.5']);
+  assert.deepEqual(intervalCells(get)[0], ['100', '26.500']);
   assert.deepEqual(intervalPointValues(get)[0], ['100', '2']);
   assert.deepEqual([chart.option.dataZoom[0].start, chart.option.dataZoom[0].end], [0, 100]);
   get('series-search').value = '温度'; get('select-none').onclick();
@@ -183,11 +184,11 @@ test('A and B values are always visible with interval cursors and follow actual 
   for (const key of ['max', 'min', 'mean']) assert.equal(get('interval-' + key).checked, false);
   assert.deepEqual(intervalPointValues(get), [['—', '-5'], ['20', '40']]);
   assert.match(get('interval-table-body').children[1].children[1].title, /第 3 行.*无有效数值/);
-  intervalKey(get, 'start', 'ArrowRight'); intervalKey(get, 'end', 'Home');
+  intervalKey(get, 'start', 'ArrowRight'); intervalKey(get, 'end', 'ArrowLeft');
   // Repeated times use the first original row at that time, as the single cursor does.
   assert.deepEqual(intervalPointValues(get), [['7', '7'], ['30', '30']]);
   checkInterval(get, 'mean');
-  assert.deepEqual(intervalCells(get), [['53'], ['64.5']]);
+  assert.deepEqual(intervalCells(get), [['53.000'], ['64.500']]);
   assert.deepEqual(intervalPointValues(get), [['7', '7'], ['30', '30']]);
   checkInterval(get, 'mean', false);
   assert.equal(get('interval-results').hidden, false);
@@ -202,12 +203,12 @@ test('interval sample statistics support category labels, repeated dates and emp
   await get('paste-load').onclick(); checkInterval(get, 'enabled'); checkInterval(get, 'mean');
   assert.equal(get('interval-empty').hidden, false);
   get('select-all').onclick(); intervalKey(get, 'start', 'Home'); intervalKey(get, 'end', 'End');
-  assert.deepEqual(intervalCells(get), [['2']]); assert.match(get('interval-table-body').children[0].textContent, /甲.*丙/);
+  assert.deepEqual(intervalCells(get), [['2.000']]); assert.match(get('interval-table-body').children[0].textContent, /甲.*丙/);
   enter('时间\t温度\n2026-12-09 08:00:00\t1\n2026-12-09 08:00:01\t3\n2026-12-09 08:00:01\t5\n2026-12-09 08:00:02\t7');
   get('paste-time-mode').value = 'date'; await get('paste-load').onclick(); get('select-all').onclick();
   intervalKey(get, 'start', 'Home'); intervalKey(get, 'end', 'Home'); intervalKey(get, 'end', 'ArrowRight');
-  assert.deepEqual(intervalCells(get), [['3']]);
-  assert.match(get('interval-table-body').children[0].textContent, /2026-12-09 08:00:00.*2026-12-09 08:00:01/);
+  assert.deepEqual(intervalCells(get), [['3.000']]);
+  assert.match(get('interval-table-body').children[0].textContent, /2026-12-09\s08:00:00[\s\S]*2026-12-09\s08:00:01/);
 });
 
 test('the shared statistics table shows endpoint series values, leaves time statistics blank and displays live elapsed time above the plot', async () => {
@@ -216,10 +217,11 @@ test('the shared statistics table shows endpoint series values, leaves time stat
   get('paste-time-mode').value = 'date'; await get('paste-load').onclick(); get('select-all').onclick();
   checkInterval(get, 'enabled'); for (const key of ['max', 'min', 'mean']) checkInterval(get, key);
   assert.deepEqual(intervalPointValues(get), [['11', '22'], ['-1', '0']]);
-  assert.deepEqual(intervalCells(get), [['22', '11', '16.5'], ['0', '-1', '-0.5']]);
+  assert.deepEqual(intervalCells(get), [['22', '11', '16.500'], ['0', '-1', '-0.500']]);
   const timeRow = get('interval-table-body').children[0];
   assert.equal(timeRow.className, 'interval-time-row');
-  assert.deepEqual(timeRow.children.slice(1).map(cell => cell.textContent), ['2026-12-09 08:30:05', '2026-12-09 09:30:10', '', '', '']);
+  assert.deepEqual(timeRow.children[1].children.filter(child => child.tagName === 'span').map(child => [child.className, child.textContent]), [['interval-date', '2026-12-09'], ['interval-clock', '08:30:05']]);
+  assert.deepEqual(timeRow.children.slice(1).map(cell => cell.textContent), ['2026-12-09\n08:30:05', '2026-12-09\n09:30:10', '', '', '']);
   assert.equal(get('interval-duration').textContent, 'A–B 时长 01:00:05'); assert.equal(get('interval-duration').hidden, false);
   intervalKey(get, 'end', 'End'); assert.equal(get('interval-duration').textContent, 'A–B 时长 01:30:10');
   assert.deepEqual(intervalPointValues(get)[0], ['11', '1,004']);
@@ -241,7 +243,7 @@ test('elapsed time supports multi-day dates, milliseconds, Excel and Unix units,
 });
 
 function editHeaderRule(get, rule, apply = true) {
-  get('config-tab-regex').onclick(); get('regex-settings').onclick();
+  get('config-tab-base').onclick(); get('regex-settings').onclick();
   for (const [key, value] of Object.entries(rule)) {
     if (key === 'enabled') get('regex-enabled').checked = value;
     else get('regex-' + key).value = value;
@@ -281,7 +283,7 @@ test('startup and refresh read the fixed cloud directory and invalid refresh ret
   let cloudText=JSON.stringify([profile]);const calls=[];
   const fetch=async(url,options)=>{calls.push(url);assert.equal(options.cache,'no-store');return{ok:true,status:200,text:async()=>url.endsWith('selection.json')?cloudText:'[]'};};
   const app=await setup([], '', {protocol:'http:',fetch}),{get,enter,chart}=app;
-  assert.deepEqual(calls,['./configs/axes.json','./configs/regex.json','./configs/selection.json']);
+  assert.deepEqual(calls,['./configs/base.json','./configs/selection.json']);
   assert.equal(app.savedConfigs().length,0);assert.equal(get('cloud-config-list').children[0].children.length,1);
   enter('时间\t温度\t压力\n0\t20\t2');await get('paste-load').onclick();assert.equal(chart.option.series.length,0);
   await get('cloud-config-list').children[0].children[0].events.click();const before=chart.option;
@@ -289,7 +291,7 @@ test('startup and refresh read the fixed cloud directory and invalid refresh ret
   assert.equal(chart.option,before);assert.match(get('cloud-config-status').textContent,/失败.*保留/);assert.match(get('cloud-config-list').textContent,/云端/);
   const next={...profile,selectedSeries:[{name:'压力',occurrence:1}]};
   cloudText=JSON.stringify([next]);await get('refresh-cloud').onclick();
-  assert.equal(calls.length,9);assert.ok(calls.every(url=>url.startsWith('./configs/')));
+  assert.equal(calls.length,6);assert.ok(calls.every(url=>url.startsWith('./configs/')));
   assert.equal(chart.option,before);await get('cloud-config-list').children[0].children[0].events.click();assert.equal(chart.option.series[0].name,'压力');
   await get('config-input').onchange({target:{files:[dataFile('selection.json',JSON.stringify([profile,next].map((c,i)=>({...c,name:'本地'+i}))))]}});
   assert.equal(app.savedConfigs().length,2);await get('export-configs').onclick();assert.deepEqual(JSON.parse(await app.downloads[0].text()).configs.map(c=>c.name),['本地0','本地1']);
@@ -309,14 +311,14 @@ test('static website startup failure preserves local curves and retry plus page 
   const reopened=await setup([], '', {indexedDB:app.idb,fetch});
   assert.deepEqual(reopened.choices().selection,{source:'cloud',name:'网站配置'});
   reopened.enter('时间\t温度\t压力\n0\t25\t3');await reopened.get('paste-load').onclick();assert.equal(reopened.chart.option.series[0].name,'压力');
-  assert.equal(requests.length,9);assert.ok(requests.every(url=>url.startsWith('./configs/')));
+  assert.equal(requests.length,6);assert.ok(requests.every(url=>url.startsWith('./configs/')));
 });
 
 test('JSON defaults control initial selection, axes and reset actions and export with local profiles', async () => {
   const documents=Object.fromEntries(C.CONFIG_TYPES.map(type=>[type,JSON.parse(fs.readFileSync(path.join(__dirname,'../configs',type+'.json'),'utf8'))]));
-  documents.axes.defaults.axisRegions.medium={start:5,end:55};documents.axes.defaults.axisLimits.medium={min:-10,max:60};
+  documents.base.defaults.axisRegions.medium={start:5,end:55};documents.base.defaults.axisLimits.medium={min:-10,max:60};
   documents.selection.defaults.seriesAxes=[{name:'温度',occurrence:1,axisId:'medium'}];
-  documents.regex.defaults.headerRule={enabled:true,pattern:'^(.+)$',flags:'',replacement:'R_$1'};
+  documents.base.defaults.headerRule={enabled:true,pattern:'^(.+)$',flags:'',replacement:'R_$1'};
   documents.selection.defaults.selectedSeries=[{name:'温度',occurrence:1}];documents.selection.defaults.palette=['#123456'];
   const app=await setup([], '', {cloudDocuments:documents}),{get,enter,chart}=app;
   enter('时间\t温度\t压力\n0\t20\t2\n1\t30\t3');await get('paste-load').onclick();
@@ -324,7 +326,7 @@ test('JSON defaults control initial selection, axes and reset actions and export
   assert.equal(chart.option.yAxis[0].min,-10);assert.equal(chart.option.yAxis[0].max,60);assert.deepEqual(Array.from(chart.option.yAxis[0].band),[0.05,0.55]);
   editHeaderRule(get,{enabled:true,pattern:'^(.+)$',flags:'',replacement:'X_$1'});
   get('regex-settings').onclick();get('regex-reset').onclick();assert.equal(get('regex-replacement').value,'R_$1');get('regex-form').onsubmit({preventDefault(){}});
-  get('config-tab-axes').onclick();get('axis-region-settings').onclick();regionInput(get,'medium','start',10);regionInput(get,'medium','end',30);applyRegions(get);
+  get('config-tab-base').onclick();get('axis-region-settings').onclick();regionInput(get,'medium','start',10);regionInput(get,'medium','end',30);applyRegions(get);
   get('axis-region-settings').onclick();get('axis-region-reset-all').onclick();applyRegions(get);assert.deepEqual(Array.from(chart.option.yAxis[0].band),[0.05,0.55]);
   await saveCategory(app,'selection','保存默认曲线');await get('export-configs').onclick();
   const exported=JSON.parse(await app.downloads.at(-1).text());assert.deepEqual(exported.defaults,documents.selection.defaults);assert.equal(exported.configs[0].name,'保存默认曲线');
@@ -337,11 +339,11 @@ test('last chosen profiles override JSON defaults and refreshed JSON drives subs
   const local={schema:'curve-viewer',version:2,type:'selection',name:'压力选择',selectedSeries:[{name:'压力',occurrence:1}]};
   const app=await setup([local],'压力选择',{cloudDocuments:documents}),{get,enter,chart}=app;
   enter('时间\t温度\t压力\n0\t20\t2');await get('paste-load').onclick();assert.equal(chart.option.series[0].name,'压力');const before=chart.option;
-  documents.regex.defaults.headerRule={enabled:true,pattern:'^(.+)$',flags:'',replacement:'NEW_$1'};
-  documents.axes.defaults.axisRegions.small={start:40,end:70};
+  documents.base.defaults.headerRule={enabled:true,pattern:'^(.+)$',flags:'',replacement:'NEW_$1'};
+  documents.base.defaults.axisRegions.small={start:40,end:70};
   await get('refresh-cloud').onclick();assert.equal(chart.option,before);
-  get('config-tab-regex').onclick();get('regex-settings').onclick();get('regex-reset').onclick();assert.equal(get('regex-replacement').value,'NEW_$1');get('regex-form').onsubmit({preventDefault(){}});
-  get('config-tab-axes').onclick();get('axis-region-settings').onclick();get('axis-region-reset-all').onclick();applyRegions(get);assert.deepEqual(Array.from(chart.option.yAxis[0].band),[0.4,0.7]);
+  get('config-tab-base').onclick();get('regex-settings').onclick();get('regex-reset').onclick();assert.equal(get('regex-replacement').value,'NEW_$1');get('regex-form').onsubmit({preventDefault(){}});
+  get('config-tab-base').onclick();get('axis-region-settings').onclick();get('axis-region-reset-all').onclick();applyRegions(get);assert.deepEqual(Array.from(chart.option.yAxis[0].band),[0.4,0.7]);
   assert.equal(chart.option.series[0].name,'NEW_压力');
 });
 
@@ -373,35 +375,11 @@ test('data and cloud viewing still work when IndexedDB is unavailable while loca
 
 test('returning to a page refreshes local IndexedDB records changed by another page', async () => {
   const first=await setup(),second=await setup([], '', {indexedDB:first.idb});
-  editHeaderRule(first.get,{enabled:true,pattern:'^(.+)$',flags:'',replacement:'R_$1'});await saveCategory(first,'regex','跨页面');
-  await second.windowEvents.focus();assert.equal(second.savedConfigs().length,1);second.get('config-tab-regex').onclick();assert.match(second.get('config-list').textContent,/跨页面/);
+  editHeaderRule(first.get,{enabled:true,pattern:'^(.+)$',flags:'',replacement:'R_$1'});await saveCategory(first,'base','跨页面');
+  await second.windowEvents.focus();assert.equal(second.savedConfigs().length,1);second.get('config-tab-base').onclick();assert.match(second.get('config-list').textContent,/跨页面/);
   await first.get('config-list').children[0].children[1].events.click();await second.windowEvents.focus();assert.equal(second.savedConfigs().length,0);
 });
 
-test('three profile categories export separately, keep equal names and restore independent last choices', async () => {
-  const app=await setup(),{get,chart,enter}=app;
-  enter('时间\t温度\t压力\n2\t20\t2\n0\t30\t3'); await get('paste-load').onclick();
-  assert.equal(get('save-config').disabled,false);
-  get('series-search').value='温度';get('select-all').onclick();
-  get('axis-settings').onclick();axisInput(get,'左1','下限',-40);axisInput(get,'左1','上限',80);applyAxes(get);
-  get('axis-region-settings').onclick();regionInput(get,'thermal','start',10);regionInput(get,'thermal','end',60);applyRegions(get);
-  const selection=await saveCategory(app,'selection','同名'),axes=await saveCategory(app,'axes','同名');
-  editHeaderRule(get,{enabled:true,pattern:'^(.+)$',flags:'',replacement:'测点_$1'});
-  const regex=await saveCategory(app,'regex','同名');
-  assert.equal(selection.axisLimits,undefined);assert.equal(selection.headerRule,undefined);assert.equal(axes.selectedSeries,undefined);assert.equal(regex.selectedSeries,undefined);assert.equal(regex.axisRegions,undefined);
-  assert.deepEqual(app.savedConfigs().map(c=>c.type),['selection','axes','regex']);
-  assert.deepEqual(app.lastConfigs(),{axes:'同名',regex:'同名',selection:'同名'});
-  assert.equal(app.downloads.length,0); // Saving to IndexedDB no longer downloads a JSON file.
-  for(const config of [selection,axes,regex]){get('config-tab-'+config.type).onclick();await get('export-configs').onclick();assert.deepEqual(JSON.parse(await app.downloads.at(-1).text()).configs,[config]);}
-  assert.deepEqual(Array.from(chart.option.series,s=>s.name),['测点_温度']);
-  assert.equal(chart.option.yAxis[0].min,-40);assert.deepEqual(Array.from(chart.option.yAxis[0].band),[0.1,0.6]);
-  const restored=await setup(app.savedConfigs(),app.lastConfigs());
-  restored.enter('时间\t温度\t压力\n3\t40\t4\n1\t50\t5');await restored.get('paste-load').onclick();
-  assert.deepEqual(Array.from(restored.chart.option.series,s=>s.name),['测点_温度']);assert.equal(restored.chart.option.yAxis[0].max,80);
-  assert.deepEqual(Array.from(restored.chart.option.series[0].data,row=>row[0]),[3,1]);
-  restored.get('clear-data').onclick();restored.enter('时间\t温度\n0\t20');await restored.get('paste-load').onclick();
-  assert.equal(restored.chart.option.series[0].name,'测点_温度');assert.equal(restored.chart.option.yAxis[0].min,-40);
-});
 
 test('editing regex validates and previews safely, cancel preserves data and reset starts from raw headers', async () => {
   const app=await setup(),{get,chart,enter}=app, raw='HPODU/设备/温度 (ID 7) [℃]';
@@ -426,8 +404,8 @@ test('regex name collisions keep exact source columns, selections and manual axe
   enter(pasted);await get('paste-load').onclick();
   for(const index of [1,2]){const checkbox=get('series-list').children[index].children[0];checkbox.checked=true;checkbox.events.change();}
   get('series-axis-settings').onclick();curveAxis(get,'告警[1] (2)','medium');curveAxis(get,'告警[1] (3)','auto');applyCurveAxes(get);
-  const selected=await saveCategory(app,'selection','两列'),axes=await saveCategory(app,'axes','两轴');
-  editHeaderRule(get,{enabled:true,pattern:'^.*$',flags:'',replacement:'同名'});await saveCategory(app,'regex','合并名称');
+  const selected=await saveCategory(app,'selection','两列'),axes=await saveCategory(app,'base','两轴');
+  editHeaderRule(get,{enabled:true,pattern:'^.*$',flags:'',replacement:'同名'});await saveCategory(app,'base','合并名称');
   assert.deepEqual(Array.from(chart.option.series,s=>s.data[0][1]),[2,3]);
   assert.deepEqual(Array.from(chart.option.series,s=>s.name),['同名 (2)','同名 (3)']);
   assert.deepEqual(Array.from(chart.option.yAxis,a=>Array.from(a.band)),[[0,0.25],[0,1]]);
@@ -438,28 +416,16 @@ test('regex name collisions keep exact source columns, selections and manual axe
   assert.equal(selected.selectedSeries[0].sourceName,b);assert.equal(selected.selectedSeries[1].sourceOccurrence,2);assert.equal(selected.seriesAxes[0].sourceName,b);assert.equal(axes.seriesAxes,undefined);
 });
 
-test('legacy migration and category changes do not overwrite the other selected profile or its settings', async () => {
-  const legacy={schema:'curve-viewer',version:1,name:'旧温度',timeMode:'auto',selectedSeries:[{name:'温度',occurrence:1}],axisLimits:{small:{min:0,max:9}}};
-  const other={...legacy,name:'旧压力',selectedSeries:[{name:'压力',occurrence:1}],axisLimits:{small:{min:-1,max:8}}};
-  const app=await setup([legacy,other],'旧温度'),{get,chart,enter}=app;
-  assert.equal(app.savedConfigs().length,4);assert.deepEqual(app.lastConfigs(),{axes:'旧温度',regex:'',selection:'旧温度'});
-  enter('时间\t温度\t压力\n0\t20\t2');await get('paste-load').onclick();
-  await get('config-list').children[1].children[0].events.click();assert.equal(chart.option.series[0].name,'压力');assert.equal(chart.option.yAxis[0].max,9);
-  get('config-tab-axes').onclick();await get('config-list').children[1].children[0].events.click();assert.equal(chart.option.series[0].name,'压力');assert.equal(chart.option.yAxis[0].max,8);
-  assert.deepEqual(app.lastConfigs(),{axes:'旧压力',regex:'',selection:'旧压力'});
-  get('config-tab-selection').onclick();await get('config-list').children[0].children[0].events.click();
-  assert.deepEqual(app.lastConfigs(),{axes:'旧压力',regex:'',selection:'旧温度'});
-});
 
 test('regex and axes can be configured before loading and imported mixed profiles are atomic per file', async () => {
   const app=await setup(),{get,chart}=app;
   editHeaderRule(get,{enabled:true,pattern:'^(.+)$',flags:'',replacement:'R_$1'});
-  const regex=await saveCategory(app,'regex','前缀');assert.equal(chart.option,null);
-  get('config-tab-axes').onclick();get('axis-region-settings').onclick();regionInput(get,'thermal','start',5);applyRegions(get);
-  const axes=await saveCategory(app,'axes','区域');assert.equal(axes.axisRegions.thermal.start,5);
+  const regex=await saveCategory(app,'base','前缀');assert.equal(chart.option,null);
+  get('config-tab-base').onclick();get('axis-region-settings').onclick();regionInput(get,'thermal','start',5);applyRegions(get);
+  const axes=await saveCategory(app,'base','区域');assert.equal(axes.axisRegions.thermal.start,5);
   const other=await setup();await other.get('data-input').onchange({target:{files:[dataFile('regex.json',JSON.stringify(regex))]}});
-  assert.equal(other.savedConfigs()[0].type,'regex');assert.equal(other.lastConfigs().regex,'');
-  other.get('config-tab-regex').onclick();await other.get('config-list').children[0].children[0].events.click();
+  assert.equal(other.savedConfigs()[0].type,'base');assert.equal(other.lastConfigs().base,'');
+  other.get('config-tab-base').onclick();await other.get('config-list').children[0].children[0].events.click();
   const before=other.savedConfigs();
   await other.get('config-input').onchange({target:{files:[dataFile('bad.json',JSON.stringify([axes,{...regex,headerRule:{...regex.headerRule,pattern:'('}}]))]}});
   assert.deepEqual(other.savedConfigs(),before);assert.match(other.get('toast').textContent,/失败/);
@@ -470,22 +436,11 @@ test('regex and axes can be configured before loading and imported mixed profile
 
 test('the selected header rule applies to CSV JSON TXT Excel and PMSD uploads', async () => {
   const app=await setup(),{get,chart}=app;
-  editHeaderRule(get,{enabled:true,pattern:'^(.+)$',flags:'',replacement:'R_$1'});await saveCategory(app,'regex','前缀');
+  editHeaderRule(get,{enabled:true,pattern:'^(.+)$',flags:'',replacement:'R_$1'});await saveCategory(app,'base','前缀');
   const files=[dataFile('a.csv','时间,温度\n0,20'),dataFile('a.txt','时间\t温度\n0\t20'),dataFile('a.json',JSON.stringify([{时间:0,温度:20}])),binaryFile('a.xlsb',await excelBytes('xlsb')),binaryFile(FILENAME,makePMSD())];
   for(const file of files){await get('data-input').onchange({target:{files:[file]}});get('select-all').onclick();assert.ok(chart.option.series.length>0,file.name);assert.ok(chart.option.series.every(s=>s.name.startsWith('R_')),file.name);}
 });
 
-test('modified state and removal stay in their own category', async () => {
-  const app=await setup(),{get,enter}=app;
-  enter('时间\t温度\n0\t20');await get('paste-load').onclick();get('select-all').onclick();
-  await saveCategory(app,'selection','选择');await saveCategory(app,'axes','坐标');await saveCategory(app,'regex','标题');
-  get('select-none').onclick();assert.doesNotMatch(get('config-active').textContent,/已修改/);
-  get('config-tab-selection').onclick();assert.match(get('config-active').textContent,/已修改/);
-  get('config-tab-axes').onclick();assert.doesNotMatch(get('config-active').textContent,/已修改/);
-  get('axis-region-settings').onclick();regionInput(get,'thermal','start',10);applyRegions(get);assert.match(get('config-active').textContent,/已修改/);
-  get('config-tab-regex').onclick();await get('config-list').children[0].children[1].events.click();
-  assert.deepEqual(app.lastConfigs(),{axes:'坐标',regex:'',selection:'选择'});assert.equal(app.savedConfigs().length,2);
-});
 
 test('tab navigation preserves the draft and chart, with keyboard focus and resize on return', async () => {
   const { get, chart, enter, focused } = await setup();
@@ -561,7 +516,7 @@ test('invalid paste preserves the chart and time mode; clearing allows another i
 });
 
 test('saved series configuration remains usable after pasting new data', async () => {
-  const config = { schema: 'curve-viewer', version: 1, name: '压力', timeMode: 'auto', selectedSeries: [{ name: '入口压力', occurrence: 1, color: '#123456' }] };
+  const config = { schema: 'curve-viewer', version: 2, type: 'selection', name: '压力', selectedSeries: [{ name: '入口压力', occurrence: 1, color: '#123456' }] };
   const { get, chart, enter } = await setup([config]);
   enter('时间\t入口压力\t温度\n0\t1\t10');
   await get('paste-load').onclick();
@@ -622,7 +577,7 @@ const dataFile = (name, text) => ({ name, size: Buffer.byteLength(text), arrayBu
 const binaryFile = (name, bytes) => ({ name, size: bytes.length, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
 
 test('Excel upload skips a non-data sheet, restores the last config and permits worksheet switching', async () => {
-  const config = { schema: 'curve-viewer', version: 1, name: '只看温度', timeMode: 'auto', selectedSeries: [{ name: '温度[℃]', occurrence: 1 }] };
+  const config = { schema: 'curve-viewer', version: 2, type: 'selection', name: '只看温度', selectedSeries: [{ name: '温度[℃]', occurrence: 1 }] };
   const { get, chart, errors } = await setup([config], config.name), book = excelBook();
   X.utils.book_append_sheet(book, X.utils.aoa_to_sheet([['时间', '温度[℃]', '压力'], [2, 80, 3], [0, 20, 1]]), '另一组');
   await get('data-input').onchange({ target: { files: [binaryFile('数据.xlsx', await excelBytes('xlsx', book))] } });
@@ -652,7 +607,7 @@ test('Excel drag and drop loads real XLS/XLSB/template bytes; invalid workbooks 
 });
 
 test('PMSD uploads and drops match the chosen config, preserve source timestamps and report timezone fallback', async () => {
-  const config = { schema: 'curve-viewer', version: 1, name: '温度配置', timeMode: 'auto', selectedSeries: [{ name: '温度[℃]', occurrence: 1 }] };
+  const config = { schema: 'curve-viewer', version: 2, type: 'selection', name: '温度配置', selectedSeries: [{ name: '温度[℃]', occurrence: 1 }] };
   const { get, chart, windowEvents, errors } = await setup([config], '温度配置');
   await get('data-input').onchange({ target: { files: [binaryFile(FILENAME, makePMSD())] } });
   assert.equal(chart.option.series.length, 1); assert.equal(chart.option.series[0].name, '温度[℃]');
@@ -689,7 +644,7 @@ test('damaged PMSD uploads keep the existing curves and report validation failur
 });
 
 test('new data is unselected until a config is chosen, then only matching configured series load', async () => {
-  const config = { schema: 'curve-viewer', version: 1, name: '只看温度', timeMode: 'auto', selectedSeries: [{ name: '温度', occurrence: 1 }, { name: '不存在', occurrence: 1 }] };
+  const config = { schema: 'curve-viewer', version: 2, type: 'selection', name: '只看温度', selectedSeries: [{ name: '温度', occurrence: 1 }, { name: '不存在', occurrence: 1 }] };
   const app = await setup([config]), { get, chart, enter } = app;
   enter('时间\t温度\t压力\n2\t20\t2\n0\t30\t3'); await get('paste-load').onclick();
   assert.equal(chart.option.series.length, 0); assert.equal(get('selection-count').textContent, '0 / 2');
@@ -706,7 +661,7 @@ test('new data is unselected until a config is chosen, then only matching config
 });
 
 test('last chosen config is remembered across page loads and can be chosen before any data', async () => {
-  const configs = ['温度', '压力'].map(name => ({ schema: 'curve-viewer', version: 1, name, timeMode: 'number', selectedSeries: [{ name, occurrence: 1 }] }));
+  const configs = ['温度', '压力'].map(name => ({ schema: 'curve-viewer', version: 2, type: 'selection', name, selectedSeries: [{ name, occurrence: 1 }] }));
   const first = await setup(configs);
   await first.get('config-list').children[1].children[0].events.click();
   assert.equal(first.chart.option, null); assert.equal(first.lastConfig(), '压力');
@@ -721,7 +676,7 @@ test('last chosen config is remembered across page loads and can be chosen befor
 });
 
 test('source row order and first duplicate hover remain correct through paste, config and time changes', async () => {
-  const config = { schema: 'curve-viewer', version: 1, name: '值', timeMode: 'auto', selectedSeries: [{ name: '值', occurrence: 1 }] };
+  const config = { schema: 'curve-viewer', version: 2, type: 'selection', name: '值', selectedSeries: [{ name: '值', occurrence: 1 }] };
   const { get, chart, enter } = await setup([config], '值');
   const rows = [[8, 80], [20, 200], [0, 0], [8, 81], [5, 50]];
   enter('时间\t值\n' + rows.map(row => row.join('\t')).join('\n')); await get('paste-load').onclick();
@@ -734,8 +689,9 @@ test('source row order and first duplicate hover remain correct through paste, c
 });
 
 test('clear data removes curves, paste, ranges and queued hover while keeping saved and last chosen configs', async () => {
-  const config = { schema: 'curve-viewer', version: 1, name: '温度', timeMode: 'auto', selectedSeries: [{ name: '温度', occurrence: 1 }], axisLimits: { thermal: { min: -25, max: 50 } } };
-  const app = await setup([config], '温度'), { get, chart, enter } = app;
+  const config = { schema: 'curve-viewer', version: 2, type: 'selection', name: '温度', selectedSeries: [{ name: '温度', occurrence: 1 }] };
+  const base = baseProfile('基础', { axisLimits: { thermal: { min: -25, max: 50 } } });
+  const app = await setup([config,base], {selection:'温度',base:'基础'}), { get, chart, enter } = app;
   enter('时间\t温度\n0\t20\n10\t30\n20\t40'); await get('paste-load').onclick();
   get('axis-settings').onclick(); axisInput(get, '左1', '上限', 70); applyAxes(get);
   mouse(get, 'click', 400, 150, { ctrlKey: true });
@@ -747,7 +703,7 @@ test('clear data removes curves, paste, ranges and queued hover while keeping sa
   assert.equal(get('hover-card').innerHTML, ''); assert.equal(get('axis-legend').children.length, 0);
   assert.equal(get('sheet-select').children.length, 0); assert.equal(get('data-notice').hidden, true);
   assert.equal(get('clear-data').disabled, true); assert.match(get('hover-status').textContent, /跟随：关/);
-  assert.deepEqual(app.savedConfigs(), C.splitConfig(config)); assert.equal(app.lastConfig(), '温度');
+  assert.deepEqual(app.savedConfigs(), [C.validateProfile(config),base]); assert.equal(app.lastConfig(), '温度');
   await get('data-input').onchange({ target: { files: [dataFile('again.csv', '时间,温度\n2,35\n1,25')] } });
   assert.equal(chart.option.series[0].name, '温度'); assert.equal(chart.option.yAxis[0].max, 50);
   assert.deepEqual(Array.from(chart.option.series[0].data, row => row[0]), [2, 1]); assert.equal(get('clear-data').disabled, false);
@@ -770,7 +726,7 @@ test('clear is disabled during a pending load and works after that load complete
 
 test('paste previews and plot labels shorten headers while original-name configs still select the correct duplicate', async () => {
   const first = 'HPODU/设备/告警1 (ID 34000) [1]', second = 'HPODU/设备2/告警1 (ID 35000) [1]';
-  const oldConfig = { schema: 'curve-viewer', version: 1, name: '原始列名配置', timeMode: 'auto', selectedSeries: [{ name: second, occurrence: 1 }, { name: first, occurrence: 2 }] };
+  const oldConfig = { schema: 'curve-viewer', version: 2, type: 'selection', name: '原始列名配置', selectedSeries: [{ name: second, occurrence: 1 }, { name: first, occurrence: 2 }] };
   const app = await setup([oldConfig]), { get, chart, enter } = app;
   const pasted = ['时间\t' + [first, second, first].join('\t'), '0\t1\t2\t3', '1\t4\t5\t6'].join('\n');
   enter(pasted); await get('paste-preview-button').onclick();
@@ -975,14 +931,14 @@ test('invalid region percentages and cancelled reset drafts leave the chart unch
   assert.equal(regionInput(get, 'small', 'start').value, '80');
 });
 
-test('region config persists inactive groups across export, import, reload and clear; legacy config restores defaults', async () => {
-  const legacy = { schema: 'curve-viewer', version: 1, name: '旧版', timeMode: 'auto', selectedSeries: [{ name: '温度', occurrence: 1 }] };
-  const app = await setup([legacy]), { get, chart, enter } = app;
+test('base config persists inactive regions across export, import, reload and clear and another base restores defaults', async () => {
+  const legacy = { schema: 'curve-viewer', version: 2, type: 'selection', name: '旧版', selectedSeries: [{ name: '温度', occurrence: 1 }] };
+  const app = await setup([legacy,baseProfile('默认基础')]), { get, chart, enter } = app;
   const pasted = '时间\t温度\n0\t-20\n10\t30'; enter(pasted); await get('paste-load').onclick();
   get('axis-region-settings').onclick(); regionInput(get, 'thermal', 'start', 10.5); regionInput(get, 'thermal', 'end', 60.5); regionInput(get, 'auto', 'end', 90); applyRegions(get);
   assert.equal(chart.option.series.length, 0); // Editing regions never selects data.
   get('select-all').onclick(); await saveCategory(app, 'selection', '区域曲线');
-  const saved = await saveCategory(app, 'axes', '区域配置');
+  const saved = await saveCategory(app, 'base', '区域配置');
   assert.deepEqual(saved.axisRegions, { thermal: { start: 10.5, end: 60.5 }, auto: { start: 0, end: 90 } });
   await get('export-configs').onclick();assert.deepEqual(JSON.parse(await app.downloads.at(-1).text()).configs.find(c=>c.name===saved.name), saved);
   get('axis-region-settings').onclick(); get('axis-region-reset-all').onclick(); applyRegions(get);
@@ -995,7 +951,7 @@ test('region config persists inactive groups across export, import, reload and c
   restarted.get('axis-region-settings').onclick(); assert.equal(regionInput(restarted.get, 'auto', 'end').value, '90');
   const other = await setup(); other.enter(pasted); await other.get('paste-load').onclick();
   await other.get('config-input').onchange({ target: { files: [dataFile('regions.json', JSON.stringify(saved))] } });
-  other.get('select-all').onclick(); other.get('config-tab-axes').onclick();
+  other.get('select-all').onclick(); other.get('config-tab-base').onclick();
   await other.get('config-list').children[0].children[0].events.click(); assert.deepEqual(Array.from(other.chart.option.yAxis[0].band), [0.105, 0.605]);
   const before = other.chart.option;
   await other.get('config-input').onchange({ target: { files: [dataFile('invalid-regions.json', JSON.stringify({ ...saved, axisRegions: { thermal: { start: 80, end: 20 } } }))] } });
@@ -1057,7 +1013,7 @@ test('coordinate assignments save unchecked curves, export and import, and resto
   get('series-axis-settings').onclick(); curveAxis(get, '压力', 'auto'); curveAxis(get, '温度', 'medium'); applyCurveAxes(get);
   get('series-search').value = '温度'; get('series-search').oninput(); get('select-all').onclick();
   const selection = await saveCategory(app, 'selection', '只看温度');
-  const saved = await saveCategory(app, 'axes', '分区配置');
+  const saved = await saveCategory(app, 'base', '分区配置');
   assert.deepEqual(selection.selectedSeries.map(s => s.name), ['温度']); assert.equal(saved.selectedSeries, undefined);
   assert.equal(saved.seriesAxes, undefined);
   assert.deepEqual(selection.seriesAxes, [{ name: '压力', occurrence: 1, sourceName: '压力', sourceOccurrence: 1, axisId: 'auto' }, { name: '温度', occurrence: 1, sourceName: '温度', sourceOccurrence: 1, axisId: 'medium' }]);
@@ -1077,12 +1033,12 @@ test('coordinate assignments save unchecked curves, export and import, and resto
   await imported.get('config-list').children[0].children[0].events.click(); assert.deepEqual(Array.from(imported.chart.option.yAxis[0].band), [0, 0.25]);
 });
 
-test('selection profiles store only checked or manually assigned series and axis profiles never change their assignments', async () => {
+test('selection profiles store only checked or manually assigned series and base profiles never change their assignments', async () => {
   const app=await setup(),{get,enter,chart}=app;
   const pasted='时间\t已选自动\t已选手动\t未选手动\t未选自动\n0\t1\t2\t3\t4\n1\t2\t3\t4\t5';
   enter(pasted);await get('paste-load').onclick();
   for(const index of [0,1]){const checkbox=get('series-list').children[index].children[0];checkbox.checked=true;checkbox.events.change();}
-  await saveCategory(app,'selection','组合');const axes=await saveCategory(app,'axes','坐标');
+  await saveCategory(app,'selection','组合');const axes=await saveCategory(app,'base','坐标');
   get('series-axis-settings').onclick();curveAxis(get,'已选手动','medium');curveAxis(get,'未选手动','auto');applyCurveAxes(get);
   assert.doesNotMatch(get('config-active').textContent,/已修改/);
   get('config-tab-selection').onclick();assert.match(get('config-active').textContent,/已修改/);
@@ -1091,7 +1047,7 @@ test('selection profiles store only checked or manually assigned series and axis
   assert.deepEqual(profile.seriesAxes.map(s=>[s.name,s.axisId]),[['已选手动','medium'],['未选手动','auto']]);
   assert.ok(!JSON.stringify(profile).includes('未选自动'));assert.equal(axes.seriesAxes,undefined);
   await get('export-configs').onclick();const exported=await app.downloads.at(-1).text();assert.equal(app.downloadNames.at(-1),'selection.json');
-  get('config-tab-axes').onclick();await get('config-list').children[0].children[0].events.click();
+  get('config-tab-base').onclick();await get('config-list').children[0].children[0].events.click();
   assert.deepEqual(Array.from(chart.option.yAxis,a=>Array.from(a.band)),[[0.8,1],[0,0.25]]);
   get('series-axis-settings').onclick();assert.equal(curveAxis(get,'未选手动').value,'auto');get('series-axis-cancel').onclick();
   await get('export-configs').onclick();assert.ok(!(await app.downloads.at(-1).text()).includes('seriesAxes'));
@@ -1107,12 +1063,12 @@ test('selection profiles store only checked or manually assigned series and axis
   const empty=await saveCategory(imported,'selection','全部自动');assert.deepEqual(empty.selectedSeries,[]);assert.deepEqual(empty.seriesAxes,[]);
 });
 
-test('manual assignments match original device headers and duplicate columns and legacy configs reset them', async () => {
+test('manual assignments match original device headers and duplicates and an unassigned selection resets them', async () => {
   const first = 'HPODU/设备/告警1 (ID 34000) [1]', second = 'HPODU/设备2/告警1 (ID 35000) [1]';
   const selectedSeries = [{ name: second, occurrence: 1 }, { name: first, occurrence: 2 }];
-  const config = { schema: 'curve-viewer', version: 1, name: '分配', timeMode: 'auto', selectedSeries,
+  const config = { schema: 'curve-viewer', version: 2, type: 'selection', name: '分配', selectedSeries,
     seriesAxes: [{ name: second, occurrence: 1, axisId: 'medium' }, { name: first, occurrence: 2, axisId: 'auto' }] };
-  const legacy = { schema: 'curve-viewer', version: 1, name: '旧配置', timeMode: 'auto', selectedSeries };
+  const legacy = { schema: 'curve-viewer', version: 2, type: 'selection', name: '旧配置', selectedSeries };
   const { get, chart, enter } = await setup([config, legacy], '分配');
   enter(['时间\t' + [first, second, first].join('\t'), '0\t1\t2\t3', '1\t4\t5\t6'].join('\n')); await get('paste-load').onclick();
   assert.deepEqual(Array.from(chart.option.series, s => [s.name, Array.from(chart.option.yAxis[s.yAxisIndex].band)]), [['告警1[1] (2)', [0, 0.25]], ['告警1[1] (3)', [0, 1]]]);
@@ -1185,14 +1141,14 @@ test('single-axis reset keeps other manual ranges; loading new data clears unsav
   assert.equal(chart.option.yAxis[1].min, 19);
 });
 
-test('manual ranges survive config export, import and clean reload; legacy config restores automatic ranges', async () => {
-  const legacy = { schema: 'curve-viewer', version: 1, name: '自动', timeMode: 'auto', selectedSeries: [{ name: '温度', occurrence: 1 }] };
-  const app = await setup([legacy]), { get, chart, enter } = app;
+test('manual ranges survive base export, import and reload and a default base restores automatic ranges', async () => {
+  const legacy = { schema: 'curve-viewer', version: 2, type: 'selection', name: '自动', selectedSeries: [{ name: '温度', occurrence: 1 }] };
+  const app = await setup([legacy,baseProfile('默认基础')]), { get, chart, enter } = app;
   enter('时间\t温度\n0\t-20\n1\t30'); await get('paste-load').onclick();
   get('select-all').onclick();
   get('axis-settings').onclick(); axisInput(get, '左1', '下限', -25.5); axisInput(get, '左1', '上限', 40.25); applyAxes(get);
   await saveCategory(app, 'selection', '温度选择');
-  const saved = await saveCategory(app, 'axes', '手动范围');
+  const saved = await saveCategory(app, 'base', '手动范围');
   assert.deepEqual(saved.axisLimits, { thermal: { min: -25.5, max: 40.25 } });
   await get('export-configs').onclick();assert.deepEqual(JSON.parse(await app.downloads.at(-1).text()).configs.find(c=>c.name===saved.name), saved);
   get('axis-settings').onclick(); applyAxes(get); // Applying an unchanged dialog keeps the saved config active.
@@ -1204,7 +1160,7 @@ test('manual ranges survive config export, import and clean reload; legacy confi
   assert.equal(chart.option.yAxis[0].max, 40.25);
   const other = await setup(); other.enter('时间\t温度\n0\t-10\n1\t20'); await other.get('paste-load').onclick();
   await other.get('config-input').onchange({ target: { files: [dataFile('ranges.json', JSON.stringify(saved))] } });
-  other.get('select-all').onclick(); other.get('config-tab-axes').onclick();
+  other.get('select-all').onclick(); other.get('config-tab-base').onclick();
   await other.get('config-list').children[0].children[0].events.click();
   assert.equal(other.chart.option.yAxis[0].min, -25.5);
   const before = other.chart.option;
@@ -1233,7 +1189,7 @@ test('file upload loads CSV, JSON and TXT into the chart and rejects unsupported
 test('JSON configuration uploads and drops keep the current chart while data JSON draws curves', async () => {
   const { get, chart, windowEvents } = await setup();
   const original = chart.option;
-  const config = JSON.stringify({ schema: 'curve-viewer', version: 1, name: '空配置', timeMode: 'auto', selectedSeries: [] });
+  const config = JSON.stringify({ schema: 'curve-viewer', version: 2, type: 'selection', name: '空配置', selectedSeries: [] });
   await get('data-input').onchange({ target: { files: [dataFile('config.json', config)] } });
   assert.equal(chart.option, original);
   assert.equal(get('config-count').textContent, '1');
@@ -1245,4 +1201,96 @@ test('JSON configuration uploads and drops keep the current chart while data JSO
   const current = chart.option;
   await windowEvents.drop({ preventDefault() {}, dataTransfer: { files: [dataFile('data.xls', 'unsupported')] } });
   assert.equal(chart.option, current);
+});
+
+function setAverageDigits(get, value) { get('config-tab-base').onclick(); get('average-decimals').value=String(value); get('average-decimals').onchange(); }
+
+test('mean precision defaults to three fixed digits and changes only mean display while invalid drafts cannot be saved', async () => {
+  const app=await setup(),{get,enter,chart}=app;
+  enter('时间\t温度\n0\t0.11111\n1\t1.23456\n2\t2.34567\n3\t3.45678\n4\t4.56789');await get('paste-load').onclick();get('select-all').onclick();checkInterval(get,'enabled');for(const key of ['max','min','mean'])checkInterval(get,key);
+  assert.deepEqual(intervalCells(get),[['3.45678','1.23456','2.346']]);const before=chart.option,points=intervalPointValues(get);
+  setAverageDigits(get,2);assert.deepEqual(intervalCells(get),[['3.45678','1.23456','2.35']]);assert.equal(chart.option,before);assert.deepEqual(intervalPointValues(get),points);
+  assert.deepEqual(get('interval-table-body').children[0].children.slice(3).map(c=>c.textContent),['','','']);
+  setAverageDigits(get,0);assert.deepEqual(intervalCells(get),[['3.45678','1.23456','2']]);
+  get('average-decimals').value='1.5';get('average-decimals').onchange();assert.match(get('average-decimals-error').textContent,/整数/);assert.deepEqual(intervalCells(get),[['3.45678','1.23456','2']]);
+  get('config-name').value='无效';await get('save-config').onclick();assert.equal(app.savedConfigs().length,0);assert.match(get('toast').textContent,/修正/);
+  setAverageDigits(get,5);assert.deepEqual(intervalCells(get),[['3.45678','1.23456','2.34567']]);get('average-decimals-reset').onclick();assert.deepEqual(intervalCells(get),[['3.45678','1.23456','2.346']]);
+});
+
+test('one base profile saves headers, bounds, regions, time and precision together and restores through export, import and reload', async () => {
+  const app=await setup(),{get,enter,chart}=app;const pasted='时间\t温度\t压力\n0\t1\t2\n1\t2\t3\n2\t3\t4';
+  enter(pasted);await get('paste-load').onclick();get('select-all').onclick();
+  get('axis-settings').onclick();axisInput(get,'左1','下限',-1);axisInput(get,'左1','上限',6);applyAxes(get);
+  get('axis-region-settings').onclick();regionInput(get,'small','start',20);regionInput(get,'small','end',80);applyRegions(get);
+  editHeaderRule(get,{enabled:true,pattern:'^(.+)$',flags:'',replacement:'R_$1'});setAverageDigits(get,4);
+  get('time-mode').value='number';get('time-mode').onchange();
+  const selected=await saveCategory(app,'selection','设备'),base=await saveCategory(app,'base','设备');
+  assert.deepEqual(app.savedConfigs().map(c=>c.type),['selection','base']);assert.deepEqual(app.lastConfigs(),{base:'设备',selection:'设备'});
+  assert.equal(base.averageDecimals,4);assert.equal(base.headerRule.replacement,'R_$1');assert.equal(base.timeMode,'number');assert.deepEqual(base.axisRegions.small,{start:20,end:80});assert.deepEqual(base.axisLimits.small,{min:-1,max:6});assert.equal(base.selectedSeries,undefined);assert.equal(selected.headerRule,undefined);
+  await get('export-configs').onclick();assert.equal(app.downloadNames.at(-1),'base.json');const exported=JSON.parse(await app.downloads.at(-1).text());assert.equal(exported.defaults.averageDecimals,3);assert.deepEqual(exported.configs,[base]);
+  const reopened=await setup([], '', {indexedDB:app.idb});reopened.enter(pasted);await reopened.get('paste-load').onclick();checkInterval(reopened.get,'enabled');checkInterval(reopened.get,'mean');assert.equal(reopened.get('average-decimals').value,'4');assert.equal(reopened.chart.option.series[0].name,'R_温度');assert.deepEqual(intervalCells(reopened.get),[['1.5000'],['2.5000']]);
+  const imported=await setup();await imported.get('config-input').onchange({target:{files:[dataFile('base.json',JSON.stringify(exported))]}});imported.get('config-tab-base').onclick();await imported.get('config-list').children[0].children[0].events.click();assert.equal(imported.get('average-decimals').value,'4');
+  imported.enter(pasted);await imported.get('paste-load').onclick();assert.equal(imported.chart.option.series.length,0);imported.get('select-all').onclick();checkInterval(imported.get,'enabled');checkInterval(imported.get,'mean');assert.deepEqual(intervalCells(imported.get),[['1.5000'],['2.5000']]);
+});
+
+test('base and selection have independent names, last choices and modified status while every base editor marks the same profile', async () => {
+  const app=await setup(),{get,enter,chart}=app;enter('时间\t温度\t压力\n0\t1\t2\n1\t3\t4');await get('paste-load').onclick();get('select-all').onclick();
+  await saveCategory(app,'selection','设备');await saveCategory(app,'base','设备');editHeaderRule(get,{enabled:false});assert.match(get('config-active').textContent,/已修改/);
+  get('config-tab-selection').onclick();assert.doesNotMatch(get('config-active').textContent,/已修改/);get('config-tab-base').onclick();assert.match(get('config-active').textContent,/已修改/);
+  await get('save-config').onclick();setAverageDigits(get,6);assert.match(get('config-active').textContent,/已修改/);await get('save-config').onclick();
+  get('config-tab-selection').onclick();get('select-none').onclick();assert.match(get('config-active').textContent,/已修改/);
+  get('config-tab-base').onclick();assert.doesNotMatch(get('config-active').textContent,/已修改/);await get('config-list').children[0].children[0].events.click();assert.equal(chart.option.series.length,0);assert.equal(get('average-decimals').value,'6');
+  get('config-tab-selection').onclick();await get('config-list').children[0].children[0].events.click();assert.equal(chart.option.series.length,2);assert.equal(get('average-decimals').value,'6');
+  await saveCategory(app,'base','另一个');await get('config-list').children[0].children[1].events.click();assert.deepEqual(app.lastConfigs(),{base:'另一个',selection:'设备'});
+});
+
+test('a base time format that cannot parse current data leaves all settings, means and last choices unchanged', async () => {
+  const app=await setup(),{get,enter,chart}=app;enter('时间\t温度\n0\t1\n1\t2');await get('paste-load').onclick();get('select-all').onclick();checkInterval(get,'enabled');checkInterval(get,'mean');
+  await saveCategory(app,'base','可用');const before=chart.option,values=intervalCells(get),choices=app.choices();
+  const invalid=baseProfile('不适用',{timeMode:'date',averageDecimals:6,headerRule:{enabled:true,pattern:'^(.+)$',flags:'',replacement:'NEW_$1'}});
+  await get('config-input').onchange({target:{files:[dataFile('base.json',JSON.stringify(invalid))]}});await get('config-list').children[1].children[0].events.click();
+  assert.equal(chart.option,before);assert.deepEqual(intervalCells(get),values);assert.deepEqual(app.choices(),choices);assert.equal(get('average-decimals').value,'3');assert.match(get('toast').textContent,/配置未应用/);
+});
+
+function resizeEvent(clientX, pointerId = 8) { return {button:0,pointerId,clientX,preventDefault(){},stopPropagation(){}}; }
+
+test('A and B cross freely without swapping identities and keep statistics, positive duration and shading between them', async () => {
+  const {get,enter,chart}=await setup();enter('时间\t温度\n0\t10\n1\t100\n2\t20\n3\t-10\n4\t40');await get('paste-load').onclick();get('select-all').onclick();
+  checkInterval(get,'enabled');for(const key of ['max','min','mean'])checkInterval(get,key);const data=JSON.stringify(chart.option.series);
+  const a=get('interval-start'),move={...resizeEvent(100+chart.convertToPixel({},4)),clientY:200};a.onpointerdown(move);a.onpointermove(move);a.onpointerup(move);
+  assert.deepEqual(intervalPointValues(get),[['40','-10']]);assert.deepEqual(intervalCells(get),[['40','-10','15.000']]);assert.equal(get('interval-duration').textContent,'A–B 时长 00:00:01');
+  assert.ok(parseFloat(get('interval-band').style.width)>0);assert.equal(parseFloat(get('interval-band').style.left),chart.convertToPixel({},3));
+  intervalKey(get,'end','Home');assert.deepEqual(intervalPointValues(get),[['40','10']]);assert.deepEqual(intervalCells(get),[['100','-10','32.000']]);assert.equal(get('interval-duration').textContent,'A–B 时长 00:00:04');
+  intervalKey(get,'start','Home');intervalKey(get,'end','End');assert.deepEqual(intervalPointValues(get),[['10','40']]);
+  for(const handle of ['interval-start','interval-end']){assert.equal(get(handle).getAttribute('aria-valuemin'),'0');assert.equal(get(handle).getAttribute('aria-valuemax'),'4');}
+  assert.equal(JSON.stringify(chart.option.series),data);assert.deepEqual([chart.option.dataZoom[0].start,chart.option.dataZoom[0].end],[0,100]);
+});
+
+test('the statistics panel collapses without disabling cursors and expands with current values after the cursors move', async () => {
+  const {get,enter,chart}=await setup();enter('时间\t温度\n0\t10\n1\t100\n2\t20\n3\t-10\n4\t40');await get('paste-load').onclick();get('select-all').onclick();checkInterval(get,'enabled');checkInterval(get,'mean');
+  const before=chart.resizeCount;get('interval-panel-toggle').onclick();
+  assert.equal(get('interval-results').hidden,false);assert.equal(get('interval-results-content').hidden,true);assert.equal(get('interval-panel-toggle').getAttribute('aria-expanded'),'false');assert.equal(get('interval-results').classList.contains('interval-collapsed'),true);
+  assert.equal(get('interval-start').hidden,false);assert.equal(get('interval-end').hidden,false);assert.ok(chart.resizeCount>before);
+  intervalKey(get,'start','End');assert.equal(get('interval-duration').textContent,'A–B 时长 00:00:01');get('interval-panel-toggle').onclick();
+  assert.equal(get('interval-results-content').hidden,false);assert.equal(get('interval-panel-toggle').getAttribute('aria-expanded'),'true');assert.deepEqual(intervalPointValues(get),[['40','-10']]);assert.deepEqual(intervalCells(get),[['15.000']]);
+  get('interval-panel-toggle').onclick();checkInterval(get,'enabled',false);assert.equal(get('interval-results').hidden,true);checkInterval(get,'enabled');assert.equal(get('interval-results-content').hidden,true);get('interval-panel-toggle').onclick();assert.deepEqual(intervalCells(get),[['15.000']]);
+});
+
+test('dragging the panel divider resizes the plot, respects available width and survives collapse and metric changes', async () => {
+  const {get,enter,chart}=await setup();get('chart-body').clientWidth=1200;enter('时间\t温度\n0\t1\n1\t2\n2\t3');await get('paste-load').onclick();get('select-all').onclick();checkInterval(get,'enabled');
+  const grip=get('interval-panel-resizer'),before=chart.resizeCount;grip.onpointerdown(resizeEvent(900));grip.onpointermove(resizeEvent(800));grip.onpointerup(resizeEvent(800));
+  assert.equal(get('interval-results').style.width,'556px');assert.equal(grip.getAttribute('aria-valuenow'),'556');assert.ok(chart.resizeCount>before);
+  get('interval-panel-toggle').onclick();get('interval-panel-toggle').onclick();checkInterval(get,'mean');assert.equal(get('interval-results').style.width,'556px');
+  grip.onkeydown({key:'ArrowRight',preventDefault(){},stopPropagation(){}});assert.equal(get('interval-results').style.width,'536px');
+  grip.onkeydown({key:'Home',preventDefault(){},stopPropagation(){}});assert.equal(get('interval-results').style.width,'220px');grip.onkeydown({key:'End',preventDefault(){},stopPropagation(){}});assert.equal(get('interval-results').style.width,'880px');
+  grip.onpointerdown(resizeEvent(800));grip.onpointercancel(resizeEvent(800));grip.onpointermove(resizeEvent(300));assert.equal(get('interval-results').style.width,'880px');
+});
+
+test('table columns resize independently and retain widths when cursors move, metrics toggle or the panel folds', async () => {
+  const {get,enter}=await setup();enter('时间\t温度\n0\t1\n1\t2\n2\t3');await get('paste-load').onclick();get('select-all').onclick();checkInterval(get,'enabled');checkInterval(get,'max');checkInterval(get,'mean');
+  const columnGrip=index=>get('interval-table-head').children[0].children[index].children[0];const a=columnGrip(1);assert.equal(a.getAttribute('aria-label'),'调整A 处值列宽');
+  a.onpointerdown(resizeEvent(400));a.onpointermove(resizeEvent(450));a.onpointerup(resizeEvent(450));assert.equal(get('interval-table-columns').children[1].style.width,'170px');assert.equal(get('interval-table').style.width,'570px');
+  intervalKey(get,'start','End');assert.equal(get('interval-table-columns').children[1].style.width,'170px');checkInterval(get,'mean',false);checkInterval(get,'mean');assert.equal(get('interval-table-columns').children[1].style.width,'170px');
+  columnGrip(3).onkeydown({key:'ArrowRight',preventDefault(){},stopPropagation(){}});assert.equal(get('interval-table-columns').children[3].style.width,'100px');
+  columnGrip(1).onkeydown({key:'Home',preventDefault(){},stopPropagation(){}});assert.equal(get('interval-table-columns').children[1].style.width,'48px');get('interval-panel-toggle').onclick();get('interval-panel-toggle').onclick();assert.equal(get('interval-table-columns').children[1].style.width,'48px');assert.equal(get('interval-table-columns').children[3].style.width,'100px');
 });

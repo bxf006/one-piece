@@ -80,10 +80,10 @@ test('automatic padding uses five percent of the data span, including negative a
 
 test('custom region percentages round trip, preserve absent defaults and allow overlapping groups', () => {
   const axisRegions = { small: { start: 10.5, end: 40.5 }, thermal: { start: 20, end: 70 }, auto: { start: 30, end: 100 } };
-  const config = { schema: 'curve-viewer', version: 1, name: '区域', timeMode: 'auto', selectedSeries: [], axisRegions };
-  assert.deepEqual(C.validateConfig(JSON.parse(JSON.stringify(config))), config);
-  assert.equal(C.validateConfig({ ...config, axisRegions: undefined }).axisRegions, undefined);
-  assert.equal(C.validateConfig({ ...config, axisRegions: {} }).axisRegions, undefined);
+  const config = C.validateProfile({ schema: 'curve-viewer', version: 2, type: 'base', name: '区域', ...C.getDefaults('base'), axisRegions });
+  assert.deepEqual(C.validateProfile(JSON.parse(JSON.stringify(config))), config);
+  assert.deepEqual(C.validateAxisRegions(undefined), {});
+  assert.deepEqual(C.validateAxisRegions({}), {});
   const d = C.readSheet(book([['时间', '压力', '温度', '电压', '超范围'], [0, 1, -20, 226, -80], [1, 3, 40, 320, -60]]), '数据', S);
   const defaults = C.axesFor(d.series), custom = C.axesFor(d.series, {}, {}, axisRegions);
   assert.deepEqual(custom.map(a => a.band), [[0.105, 0.405], [0.2, 0.7], [0, 0.25], [0.3, 1]]);
@@ -92,7 +92,7 @@ test('custom region percentages round trip, preserve absent defaults and allow o
   for (const invalid of [null, [], { bogus: { start: 0, end: 100 } }, { small: null }, { small: { start: '', end: 100 } },
     { small: { start: 0, end: Infinity } }, { small: { start: -1, end: 50 } }, { small: { start: 0, end: 101 } },
     { small: { start: 50, end: 50 } }, { small: { start: 70, end: 20 } }]) {
-    assert.throws(() => C.validateConfig({ ...config, axisRegions: invalid }));
+    assert.throws(() => C.validateProfile({ ...config, axisRegions: invalid }));
   }
 });
 
@@ -110,21 +110,21 @@ test('manual curve assignment changes grouping and extrema while axis limits sti
 });
 
 test('curve coordinate assignments round trip with duplicate names and reject malformed config entries', () => {
-  const base = { schema: 'curve-viewer', version: 1, name: '分区', timeMode: 'auto', selectedSeries: [] };
+  const base = { schema: 'curve-viewer', version: 2, type: 'selection', name: '分区', selectedSeries: [], seriesAxes: [] };
   const one = { name: '温度', occurrence: 1, axisId: 'medium' };
   const config = { ...base, seriesAxes: [one, { name: '温度', occurrence: 2, axisId: 'auto' }] };
-  assert.deepEqual(C.validateConfig(JSON.parse(JSON.stringify(config))), config);
-  assert.deepEqual(C.validateConfig(base), base);
+  assert.deepEqual(C.validateProfile(JSON.parse(JSON.stringify(config))), config);
+  assert.deepEqual(C.validateProfile(base), base);
   for (const seriesAxes of [null, {}, [null], [{ ...one, axisId: 'custom' }], [{ ...one, occurrence: 0 }], [{ ...one, name: '' }], [one, one], Array(513).fill(one)]) {
-    assert.throws(() => C.validateConfig({ ...base, seriesAxes }));
+    assert.throws(() => C.validateProfile({ ...base, seriesAxes }));
   }
 });
-test('axis settings round trip in v1 configs and reject invalid bounds atomically', () => {
-  const config = { schema: 'curve-viewer', version: 1, name: '坐标', timeMode: 'auto', selectedSeries: [], axisLimits: { thermal: { min: -25.25, max: 45.5 }, small: { min: 0, max: 1e-13 } } };
-  assert.deepEqual(C.validateConfig(JSON.parse(JSON.stringify(config))), config);
-  assert.equal(C.validateConfig({ ...config, axisLimits: undefined }).axisLimits, undefined);
+test('axis settings round trip in base configs and reject invalid bounds atomically', () => {
+  const config = C.validateProfile({ schema: 'curve-viewer', version: 2, type: 'base', name: '坐标', ...C.getDefaults('base'), axisLimits: { thermal: { min: -25.25, max: 45.5 }, small: { min: 0, max: 1e-13 } } });
+  assert.deepEqual(C.validateProfile(JSON.parse(JSON.stringify(config))), config);
+  assert.deepEqual(C.validateAxisLimits(undefined), {});
   for (const axisLimits of [null, [], { bogus: { min: 0, max: 1 } }, { small: { min: 0, max: 0 } }, { small: { min: 2, max: 1 } }, { small: { min: '', max: 1 } }, { small: { min: 0, max: Infinity } }, { small: { min: -1e308, max: 1e308 } }, { small: { min: null, max: 1 } }]) {
-    assert.throws(() => C.validateConfig({ ...config, axisLimits }));
+    assert.throws(() => C.validateProfile({ ...config, axisLimits }));
   }
 });
 test('real time spacing preserves source order, invalid rows, nulls, and duplicate headers', () => {
@@ -156,12 +156,12 @@ test('date validation rejects impossible dates and preserves milliseconds', () =
   assert.equal(C.formatTime(C.parseTextTime('2026/01/01 08:00:00.125')), '2026-01-01 08:00:00.125');
 });
 test('configuration round trip, empty selection and dangerous colors', () => {
-  const config = { schema: 'curve-viewer', version: 1, name: '测试', selectedSeries: [{ name: '<温度>', occurrence: 1, color: '#5465e8' }], timeMode: 'auto' };
-  assert.deepEqual(C.validateConfig(JSON.parse(JSON.stringify(config))), config);
-  assert.deepEqual(C.validateConfig({ ...config, selectedSeries: [] }).selectedSeries, []);
-  assert.throws(() => C.validateConfig({ ...config, version: 99 }));
-  assert.throws(() => C.validateConfig({ ...config, selectedSeries: [config.selectedSeries[0], config.selectedSeries[0]] }));
-  assert.equal(C.validateConfig({ ...config, selectedSeries: [{ name: '温度', occurrence: 1, color: 'red;position:fixed' }] }).selectedSeries[0].color, undefined);
+  const config = { schema: 'curve-viewer', version: 2, type: 'selection', name: '测试', selectedSeries: [{ name: '<温度>', occurrence: 1, color: '#5465e8' }], seriesAxes: [] };
+  assert.deepEqual(C.validateProfile(JSON.parse(JSON.stringify(config))), config);
+  assert.deepEqual(C.validateProfile({ ...config, selectedSeries: [] }).selectedSeries, []);
+  assert.throws(() => C.validateProfile({ ...config, version: 99 }));
+  assert.throws(() => C.validateProfile({ ...config, selectedSeries: [config.selectedSeries[0], config.selectedSeries[0]] }));
+  assert.equal(C.validateProfile({ ...config, selectedSeries: [{ name: '温度', occurrence: 1, color: 'red;position:fixed' }] }).selectedSeries[0].color, undefined);
 });
 test('nearest hover point is chosen by actual time distance', () => {
   const rows = [{ x: 0 }, { x: 10 }, { x: 1000 }]; assert.equal(C.nearest(rows, 500), 1); assert.equal(C.nearest(rows, 800), 2);

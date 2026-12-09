@@ -4,8 +4,8 @@
   else root.CurveConfigStore = factory(root.CurveCore);
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (C) {
   'use strict';
-  const DATABASE = 'curve-explorer-configs', MAX_BYTES = 10 * 1024 * 1024;
-  const FILES = Object.freeze({ axes: 'axes.json', regex: 'regex.json', selection: 'selection.json' });
+  const DATABASE = 'curve-explorer-basic-configs', MAX_BYTES = 10 * 1024 * 1024;
+  const FILES = Object.freeze({ base: 'base.json', selection: 'selection.json' });
   const keyOf = config => JSON.stringify([config.type, config.name]);
   function reference(value) {
     if (!value || !['local', 'cloud'].includes(value.source) || typeof value.name !== 'string' || !value.name || value.name.length > 120) throw new Error('配置来源或名称无效。');
@@ -21,7 +21,7 @@
     if (entries.length > 1000) throw new Error('单个配置文件最多支持 1,000 项配置。');
     const type = expectedType || (document ? value.type : null);
     for (const entry of entries) if (type && entry?.type !== type) throw new Error(`${FILES[type]} 只能包含 ${type} 类型的配置。`);
-    const configs = C.migrateProfiles(entries);
+    const configs = C.validateProfiles(entries);
     return { configs, defaults, type: document ? value.type : expectedType, rawConfigs: entries, rawDefaults: document ? value.defaults : null };
   }
   function parseBundle(text, expectedType) { return decodeBundle(text, expectedType).configs; }
@@ -52,14 +52,10 @@
       try { return parseCloudDocument(await response.text(), type); } catch (error) { throw new Error(`${name}：${error.message}`); }
     }));
     const defaults = Object.fromEntries(results.map(document => [document.type, document.defaults]));
-    const oldAxes = results.find(document => document.type === 'axes').rawDefaults, selection = results.find(document => document.type === 'selection').rawDefaults;
-    if (!Object.hasOwn(selection, 'seriesAxes') && oldAxes.seriesAxes !== undefined) {
-      defaults.selection.seriesAxes = C.validateProfile({ schema: 'curve-viewer', version: 2, type: 'selection', name: 'defaults', selectedSeries: [], seriesAxes: oldAxes.seriesAxes }).seriesAxes;
-    }
-    return { configs: C.migrateProfiles(results.flatMap(document => document.rawConfigs)), defaults };
+    return { configs: C.validateProfiles(results.flatMap(document => document.rawConfigs)), defaults };
   }
   function create(indexedDB, name = DATABASE) {
-    let connection, ownershipMigration;
+    let connection;
     function open() {
       if (connection) return connection;
       connection = new Promise((resolve, reject) => {
@@ -96,31 +92,7 @@
         catch (error) { tx.abort(); reject(error); }
       });
     }
-    function upgradeStoredProfiles() {
-      if (!ownershipMigration) ownershipMigration = transaction('readwrite', (profiles, settings, tx) => {
-        const marker = settings.get('series-axes-in-selection');
-        marker.onsuccess = () => {
-          if (marker.result) return;
-          const a = profiles.getAll(), b = settings.getAll();
-          b.onsuccess = () => {
-            try {
-              const records = a.result.sort((x, y) => (x.order || 0) - (y.order || 0)), last = {};
-              for (const entry of b.result) if (entry.key.startsWith('last.')) last[entry.key.slice(5)] = reference(entry.value);
-              const configs = C.migrateProfiles(records.map(entry => entry.config), last), previous = new Map(records.map(entry => [entry.id, entry]));
-              let order = Math.max(0, ...records.map(entry => entry.order || 0)) + 1;
-              for (const config of configs) {
-                const id = keyOf(config), old = previous.get(id);
-                profiles.put({ id, config, order: old?.order || order++, updatedAt: old?.updatedAt || Date.now() });
-              }
-              settings.put({ key: 'series-axes-in-selection', value: true });
-            } catch { tx.abort(); }
-          };
-        };
-      }).catch(error => { ownershipMigration = null; throw error; });
-      return ownershipMigration;
-    }
     async function snapshot() {
-      await upgradeStoredProfiles();
       return transaction('readonly', (profiles, settings) => {
         const a = profiles.getAll(), b = settings.getAll();
         return () => {
@@ -130,30 +102,8 @@
         };
       });
     }
-    async function migrate(configs = [], last = {}) {
-      const validated = C.migrateProfiles(configs, Object.fromEntries(Object.entries(last).filter(([, name]) => name).map(([type, name]) => [type, { source: 'local', name }])));
-      await upgradeStoredProfiles();
-      return transaction('readwrite', (profiles, settings) => {
-        const marker = settings.get('legacy-migrated');
-        marker.onsuccess = () => {
-          if (marker.result) return;
-          const existing = profiles.getAll();
-          existing.onsuccess = () => {
-            const ids = new Set(existing.result.map(entry => entry.id));
-            let order = Math.max(0, ...existing.result.map(entry => entry.order || 0)) + 1;
-            for (const config of validated) if (!ids.has(keyOf(config))) { ids.add(keyOf(config)); profiles.put({ id: keyOf(config), config, order: order++, updatedAt: Date.now() }); }
-          };
-          for (const type of C.CONFIG_TYPES) if (last[type] && validated.some(c => c.type === type && c.name === last[type])) {
-            const key = 'last.' + type, current = settings.get(key);
-            current.onsuccess = () => { if (!current.result) settings.put({ key, value: { source: 'local', name: last[type] } }); };
-          }
-          settings.put({ key: 'legacy-migrated', value: true });
-        };
-      });
-    }
     async function putMany(configs, choose = false) {
-      const validated = configs.map(C.validateProfile);
-      await upgradeStoredProfiles();
+      const validated = C.validateProfiles(configs);
       return transaction('readwrite', (profiles, settings) => {
         const existing = profiles.getAll();
         existing.onsuccess = () => {
@@ -169,7 +119,6 @@
     }
     async function remove(type, name) {
       if (!C.CONFIG_TYPES.includes(type)) throw new Error('配置类型无效。');
-      await upgradeStoredProfiles();
       return transaction('readwrite', (profiles, settings) => {
         profiles.delete(keyOf({ type, name }));
         const key = 'last.' + type, current = settings.get(key);
@@ -179,7 +128,6 @@
     async function select(type, value) {
       if (!C.CONFIG_TYPES.includes(type)) throw new Error('配置类型无效。');
       const ref = reference(value);
-      await upgradeStoredProfiles();
       return transaction('readwrite', (profiles, settings, tx) => {
         if (ref.source === 'local') {
           const config = profiles.get(keyOf({ type, name: ref.name }));
@@ -188,7 +136,7 @@
       });
     }
     async function close() { if (connection) { (await connection).close(); connection = null; } }
-    return { open, snapshot, migrate, putMany, remove, select, close };
+    return { open, snapshot, putMany, remove, select, close };
   }
   return { DATABASE, MAX_BYTES, FILES, keyOf, parseBundle, parseCloudDocument, bundle, loadCloud, create };
 });

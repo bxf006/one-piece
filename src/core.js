@@ -12,7 +12,7 @@
   const PALETTE = [], RANGES = [], AXIS_GROUPS = [];
   let defaults = null, DEFAULT_HEADER_RULE;
   function requireDefaults() {
-    if (!defaults) throw new Error('默认配置尚未载入，请检查网站 configs 中的三个 JSON 文件并刷新云端配置。');
+    if (!defaults) throw new Error('默认配置尚未载入，请检查 configs/base.json、selection.json 并刷新云端配置。');
     return defaults;
   }
   function getDefaults(type) {
@@ -89,7 +89,7 @@
     if (!d) return null;
     return Date.UTC(d.y, d.m - 1, d.d, d.H, d.M, d.S, Math.round((d.u || 0) * 1000));
   }
-  function readSheet(workbook, sheetName, XLSX, mode = requireDefaults().axes.timeMode, headerRule = DEFAULT_HEADER_RULE) {
+  function readSheet(workbook, sheetName, XLSX, mode = requireDefaults().base.timeMode, headerRule = DEFAULT_HEADER_RULE) {
     requireDefaults();
     const formatHeader = createHeaderFormatter(headerRule);
     const sheet = workbook.Sheets[sheetName];
@@ -160,6 +160,15 @@
     if (n == null || !Number.isFinite(n)) return '—';
     return new Intl.NumberFormat('zh-CN', { maximumSignificantDigits: 8 }).format(n);
   }
+  function validateAverageDecimals(value) {
+    if (!Number.isInteger(value) || value < 0 || value > 12) throw new Error('平均值小数位数须为 0～12 的整数。');
+    return value;
+  }
+  function formatAverage(value, decimals = requireDefaults().base.averageDecimals) {
+    const digits = validateAverageDecimals(decimals);
+    if (!Number.isFinite(value)) return '—';
+    return new Intl.NumberFormat('zh-CN', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+  }
   function formatTime(t, short = false) {
     const d = new Date(t);
     const clock = d.toISOString().slice(11, 23).replace(/\.000$/, '');
@@ -174,7 +183,7 @@
     return clock + (fraction ? '.' + String(fraction).padStart(3, '0') : '');
   }
   function dataRange(min, max) {
-    const rule = requireDefaults().axes.autoBounds, factor = rule.paddingPercent / 100, span = max - min;
+    const rule = requireDefaults().base.autoBounds, factor = rule.paddingPercent / 100, span = max - min;
     const padding = min === max ? Math.max(rule.minimumConstantPadding, Math.abs(min) * factor) : Number.isFinite(span) ? span * factor : max * factor - min * factor;
     const lower = Number.isFinite(min - padding) ? min - padding : min, upper = Number.isFinite(max + padding) ? max + padding : max;
     return { min: rule.roundOutward ? Math.floor(lower) : lower, max: rule.roundOutward ? Math.ceil(upper) : upper };
@@ -249,105 +258,45 @@
     return result;
   }
   const TIME_MODES = ['auto', 'excel', 'date', 'number', 'text', 'unix-s', 'unix-ms'];
-  function validateConfig(value) {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('配置必须是 JSON 对象。');
-    if (value.schema !== 'curve-viewer' || value.version !== 1) throw new Error('不支持的配置格式，需要 curve-viewer v1 配置。');
-    if (typeof value.name !== 'string' || !value.name.trim() || value.name.length > 120) throw new Error('配置名称应为 1～120 个字符。');
-    if (!Array.isArray(value.selectedSeries) || value.selectedSeries.length > 512) throw new Error('selectedSeries 必须是最多 512 项的数组。');
-    const timeMode = value.timeMode || defaults?.axes.timeMode || TIME_MODES[0];
-    if (!TIME_MODES.includes(timeMode)) throw new Error('配置中的时间格式无效。');
+  const CONFIG_TYPES = ['base', 'selection'];
+  function validateEntries(entries, axes = false) {
+    if (!Array.isArray(entries) || entries.length > 512) throw new Error((axes ? 'seriesAxes' : 'selectedSeries') + ' 必须是最多 512 项的数组。');
     const keys = new Set();
-    const selectedSeries = value.selectedSeries.map(s => {
-      if (!s || typeof s.name !== 'string' || !s.name || s.name.length > 1000 || !Number.isInteger(s.occurrence) || s.occurrence < 1 || s.occurrence > 512) throw new Error('配置中的序列名称或序号无效。');
-      const key = keyOf(s.name, s.occurrence);
-      if (keys.has(key)) throw new Error('配置中存在重复序列。'); keys.add(key);
-      return { name: s.name, occurrence: s.occurrence, ...(validColor(s.color) ? { color: s.color } : {}) };
-    });
-    const axisLimits = validateAxisLimits(value.axisLimits);
-    const axisRegions = validateAxisRegions(value.axisRegions);
-    const assignments = value.seriesAxes === undefined ? [] : value.seriesAxes;
-    if (!Array.isArray(assignments) || assignments.length > 512) throw new Error('seriesAxes 必须是最多 512 项的数组。');
-    const assignmentKeys = new Set();
-    const seriesAxes = assignments.map(entry => {
-      if (!entry || typeof entry.name !== 'string' || !entry.name || entry.name.length > 1000 || !Number.isInteger(entry.occurrence) || entry.occurrence < 1 || entry.occurrence > 512 || !AXIS_IDS.includes(entry.axisId)) throw new Error('配置中的曲线坐标分配无效。');
+    return entries.map(entry => {
+      if (!entry || typeof entry.name !== 'string' || !entry.name || entry.name.length > 1000 || !Number.isInteger(entry.occurrence) || entry.occurrence < 1 || entry.occurrence > 512) throw new Error('配置中的序列名称或序号无效。');
       const key = keyOf(entry.name, entry.occurrence);
-      if (assignmentKeys.has(key)) throw new Error('配置中存在重复的曲线坐标分配。'); assignmentKeys.add(key);
-      return { name: entry.name, occurrence: entry.occurrence, axisId: entry.axisId };
+      if (keys.has(key)) throw new Error('配置中存在重复序列。'); keys.add(key);
+      const value = { name: entry.name, occurrence: entry.occurrence };
+      if (axes) {
+        if (!AXIS_IDS.includes(entry.axisId)) throw new Error('配置中的曲线坐标分配无效。');
+        value.axisId = entry.axisId;
+      } else if (validColor(entry.color)) value.color = entry.color;
+      if (entry.sourceName !== undefined || entry.sourceOccurrence !== undefined) {
+        if (typeof entry.sourceName !== 'string' || !entry.sourceName || entry.sourceName.length > 1000 || !Number.isInteger(entry.sourceOccurrence) || entry.sourceOccurrence < 1 || entry.sourceOccurrence > 512) throw new Error('配置中的原始列名或序号无效。');
+        value.sourceName = entry.sourceName; value.sourceOccurrence = entry.sourceOccurrence;
+      }
+      return value;
     });
-    return { schema: 'curve-viewer', version: 1, name: value.name.trim(), timeMode, selectedSeries,
-      ...(Object.keys(axisLimits).length ? { axisLimits } : {}), ...(Object.keys(axisRegions).length ? { axisRegions } : {}), ...(seriesAxes.length ? { seriesAxes } : {}) };
   }
-  const CONFIG_TYPES = ['axes', 'regex', 'selection'];
   function validateProfile(value) {
-    if (!value || value.schema !== 'curve-viewer' || value.version !== 2 || !CONFIG_TYPES.includes(value.type)) throw new Error('需要 curve-viewer v2 分类配置。');
+    if (!value || value.schema !== 'curve-viewer' || value.version !== 2 || !CONFIG_TYPES.includes(value.type)) throw new Error('需要基础配置或序列配置，旧版配置不再支持。');
     if (typeof value.name !== 'string' || !value.name.trim() || value.name.length > 120) throw new Error('配置名称应为 1～120 个字符。');
     const profile = { schema: 'curve-viewer', version: 2, type: value.type, name: value.name.trim() };
-    const fields = { axes: ['timeMode', 'axisLimits', 'axisRegions'], regex: ['headerRule'], selection: ['selectedSeries', 'seriesAxes'] };
+    const fields = { base: ['timeMode', 'axisLimits', 'axisRegions', 'headerRule', 'averageDecimals'], selection: ['selectedSeries', 'seriesAxes'] };
     for (const type of CONFIG_TYPES) if (type !== value.type) for (const field of fields[type]) {
-      if (Object.hasOwn(value, field)) throw new Error(`分类配置不能混入其他类型的字段：${field}`);
+      if (Object.hasOwn(value, field)) throw new Error('分类配置不能混入其他类型的字段：' + field);
     }
-    if (value.type === 'regex') {
-      if (!value.headerRule) throw new Error('缺少标题正则规则。');
-      return { ...profile, headerRule: validateHeaderRule(value.headerRule) };
-    }
-    const validated = validateConfig({ ...value, version: 1, selectedSeries: value.type === 'selection' ? value.selectedSeries : [] });
-    function identities(entries, originals) {
-      return entries.map((entry, index) => {
-        const original = originals[index];
-        if (original.sourceName === undefined && original.sourceOccurrence === undefined) return entry;
-        if (typeof original.sourceName !== 'string' || !original.sourceName || original.sourceName.length > 1000 || !Number.isInteger(original.sourceOccurrence) || original.sourceOccurrence < 1 || original.sourceOccurrence > 512) throw new Error('配置中的原始列名或序号无效。');
-        return { ...entry, sourceName: original.sourceName, sourceOccurrence: original.sourceOccurrence };
-      });
-    }
-    if (value.type === 'selection') return { ...profile, selectedSeries: identities(validated.selectedSeries, value.selectedSeries), seriesAxes: identities(validated.seriesAxes || [], value.seriesAxes || []) };
-    return { ...profile, timeMode: validated.timeMode, axisLimits: validated.axisLimits || {}, axisRegions: validated.axisRegions || {} };
+    if (value.type === 'selection') return { ...profile, selectedSeries: validateEntries(value.selectedSeries), seriesAxes: validateEntries(value.seriesAxes === undefined ? [] : value.seriesAxes, true) };
+    if (!TIME_MODES.includes(value.timeMode)) throw new Error('基础配置中的时间格式无效。');
+    return { ...profile, timeMode: value.timeMode, axisLimits: validateAxisLimits(value.axisLimits), axisRegions: validateAxisRegions(value.axisRegions), headerRule: validateHeaderRule(value.headerRule || null), averageDecimals: validateAverageDecimals(value.averageDecimals) };
   }
-  function splitConfig(value) {
-    if (value?.version === 2 && value.type === 'axes' && Object.hasOwn(value, 'seriesAxes')) {
-      const { seriesAxes, ...axes } = value;
-      const selection = validateProfile({ schema: value.schema, version: 2, type: 'selection', name: value.name, selectedSeries: [], seriesAxes });
-      return [validateProfile(axes), ...(selection.seriesAxes.length ? [selection] : [])];
-    }
-    if (value?.version === 2) return [validateProfile(value)];
-    const legacy = validateConfig(value), base = { schema: 'curve-viewer', version: 2, name: legacy.name };
-    return [validateProfile({ ...base, type: 'axes', timeMode: legacy.timeMode, axisLimits: legacy.axisLimits || {}, axisRegions: legacy.axisRegions || {} }), validateProfile({ ...base, type: 'selection', selectedSeries: legacy.selectedSeries, seriesAxes: legacy.seriesAxes || [] })];
-  }
-  // Move old axis-owned assignments without overwriting an explicitly saved selection profile.
-  function migrateProfiles(values, last = {}) {
-    const profiles = new Map(), legacySelections = new Set(), assignments = [];
-    const id = config => keyOf(config.type, config.name);
-    function preserveMapping(mapping) {
-      let index = 1, name;
-      do { const suffix = `（旧坐标分配${index === 1 ? '' : index}）`; name = mapping.name.slice(0, 120 - suffix.length) + suffix; index++; } while (profiles.has(id({ ...mapping, name })));
-      profiles.set(id({ ...mapping, name }), { ...mapping, name });
-    }
-    for (const value of values) {
-      const parts = splitConfig(value), oldAxes = value?.version === 2 && value.type === 'axes' && Object.hasOwn(value, 'seriesAxes');
-      if (value?.type === 'selection' && !Object.hasOwn(value, 'seriesAxes')) legacySelections.add(value.name.trim());
-      if (oldAxes) assignments.push(parts[1] || { schema: 'curve-viewer', version: 2, type: 'selection', name: parts[0].name, selectedSeries: [], seriesAxes: [] });
-      for (const profile of oldAxes ? parts.slice(0, 1) : parts) {
-        if (profiles.has(id(profile))) throw new Error(`同类配置名称重复：${profile.name}`);
-        profiles.set(id(profile), profile);
-      }
-    }
-    for (const mapping of assignments) {
-      if (!mapping.seriesAxes.length) continue;
-      const existing = profiles.get(id(mapping));
-      if (existing && legacySelections.has(mapping.name)) existing.seriesAxes = mapping.seriesAxes;
-      else if (!existing || JSON.stringify(existing.seriesAxes) !== JSON.stringify(mapping.seriesAxes)) {
-        preserveMapping(mapping);
-      }
-    }
-    // The last axis and selection profiles used to combine at load time, even with different names.
-    if (last.axes?.source === 'local' && last.selection?.source === 'local' && legacySelections.has(last.selection.name)) {
-      const mapping = assignments.find(config => config.name === last.axes.name), selection = profiles.get(id({ type: 'selection', name: last.selection.name }));
-      if (mapping && selection) {
-        const original = assignments.find(config => config.name === selection.name);
-        if (original?.seriesAxes.length && JSON.stringify(original.seriesAxes) !== JSON.stringify(mapping.seriesAxes)) preserveMapping(original);
-        selection.seriesAxes = mapping.seriesAxes;
-      }
-    }
-    return [...profiles.values()];
+  function validateProfiles(values) {
+    const keys = new Set();
+    return values.map(value => {
+      const profile = validateProfile(value), key = keyOf(profile.type, profile.name);
+      if (keys.has(key)) throw new Error('同类配置名称重复：' + profile.name);
+      keys.add(key); return profile;
+    });
   }
   function validColor(value) {
     if (typeof value !== 'string') return false;
@@ -357,7 +306,6 @@
   }
   function validateDefaults(type, value) {
     if (!CONFIG_TYPES.includes(type) || !value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${type}.json 缺少有效的 defaults。`);
-    if (type === 'regex') return { headerRule: validateHeaderRule(value.headerRule || null) };
     if (type === 'selection') {
       const selection = validateProfile({ schema: 'curve-viewer', version: 2, type, name: 'defaults', selectedSeries: value.selectedSeries, seriesAxes: value.seriesAxes });
       if (!Array.isArray(value.palette) || !value.palette.length || value.palette.length > 512 || !value.palette.every(validColor)) throw new Error('selection.json 的默认配色 palette 无效。');
@@ -365,10 +313,10 @@
       if (!color || !Number.isFinite(color.hueStep) || color.hueStep <= 0 || color.hueStep > 360 || !Number.isFinite(color.saturation) || color.saturation < 0 || color.saturation > 100 || !Number.isFinite(color.lightness) || color.lightness < 0 || color.lightness > 100) throw new Error('selection.json 的 fallbackColor 无效。');
       return { selectedSeries: selection.selectedSeries, seriesAxes: selection.seriesAxes, palette: [...value.palette], fallbackColor: { hueStep: color.hueStep, saturation: color.saturation, lightness: color.lightness } };
     }
-    if (!TIME_MODES.includes(value.timeMode)) throw new Error('axes.json 的默认时间格式无效。');
-    const axes = validateProfile({ schema: 'curve-viewer', version: 2, type, name: 'defaults', timeMode: value.timeMode, axisLimits: value.axisLimits, axisRegions: value.axisRegions });
-    if (!AXIS_IDS.every(id => axes.axisRegions[id])) throw new Error('axes.json 的 defaults.axisRegions 必须包含所有坐标组。');
-    if (!Array.isArray(value.axisGroups) || value.axisGroups.length !== AXIS_IDS.length) throw new Error('axes.json 的 defaults.axisGroups 必须包含所有坐标组。');
+    if (!TIME_MODES.includes(value.timeMode)) throw new Error('base.json 的默认时间格式无效。');
+    const axes = validateProfile({ schema: 'curve-viewer', version: 2, type, name: 'defaults', timeMode: value.timeMode, axisLimits: value.axisLimits, axisRegions: value.axisRegions, headerRule: value.headerRule, averageDecimals: value.averageDecimals });
+    if (!AXIS_IDS.every(id => axes.axisRegions[id])) throw new Error('base.json 的 defaults.axisRegions 必须包含所有坐标组。');
+    if (!Array.isArray(value.axisGroups) || value.axisGroups.length !== AXIS_IDS.length) throw new Error('base.json 的 defaults.axisGroups 必须包含所有坐标组。');
     const seen = new Set(), groups = value.axisGroups.map(group => {
       if (!group || !AXIS_IDS.includes(group.id) || seen.has(group.id) || typeof group.label !== 'string' || !group.label.trim() || group.label.length > 120 || !validColor(group.color)) throw new Error('默认坐标组的标识、名称或颜色无效。');
       seen.add(group.id);
@@ -376,18 +324,15 @@
       return { id: group.id, ...(group.id === 'auto' ? {} : { min: group.min, max: group.max }), label: group.label, color: group.color };
     });
     const bounds = value.autoBounds;
-    if (!bounds || !Number.isFinite(bounds.paddingPercent) || bounds.paddingPercent < 0 || bounds.paddingPercent > 100 || !Number.isFinite(bounds.minimumConstantPadding) || bounds.minimumConstantPadding <= 0 || typeof bounds.roundOutward !== 'boolean') throw new Error('axes.json 的默认自动上下限规则无效。');
-    return { timeMode: axes.timeMode, axisLimits: axes.axisLimits, axisRegions: axes.axisRegions, axisGroups: groups,
+    if (!bounds || !Number.isFinite(bounds.paddingPercent) || bounds.paddingPercent < 0 || bounds.paddingPercent > 100 || !Number.isFinite(bounds.minimumConstantPadding) || bounds.minimumConstantPadding <= 0 || typeof bounds.roundOutward !== 'boolean') throw new Error('base.json 的默认自动上下限规则无效。');
+    return { timeMode: axes.timeMode, axisLimits: axes.axisLimits, axisRegions: axes.axisRegions, headerRule: axes.headerRule, averageDecimals: axes.averageDecimals, axisGroups: groups,
       autoBounds: { paddingPercent: bounds.paddingPercent, minimumConstantPadding: bounds.minimumConstantPadding, roundOutward: bounds.roundOutward } };
   }
   function configureDefaults(value) {
     const next = Object.fromEntries(CONFIG_TYPES.map(type => [type, validateDefaults(type, value?.[type])]));
-    if (value?.selection && !Object.hasOwn(value.selection, 'seriesAxes') && value.axes?.seriesAxes !== undefined) {
-      next.selection.seriesAxes = validateProfile({ schema: 'curve-viewer', version: 2, type: 'selection', name: 'defaults', selectedSeries: [], seriesAxes: value.axes.seriesAxes }).seriesAxes;
-    }
-    const groups = next.axes.axisGroups.map(group => ({ ...group, band: [next.axes.axisRegions[group.id].start / 100, next.axes.axisRegions[group.id].end / 100] }));
-    defaults = next; DEFAULT_HEADER_RULE = Object.freeze({ ...next.regex.headerRule });
+    const groups = next.base.axisGroups.map(group => ({ ...group, band: [next.base.axisRegions[group.id].start / 100, next.base.axisRegions[group.id].end / 100] }));
+    defaults = next; DEFAULT_HEADER_RULE = Object.freeze({ ...next.base.headerRule });
     AXIS_GROUPS.splice(0, AXIS_GROUPS.length, ...groups); RANGES.splice(0, RANGES.length, ...groups.filter(g => g.id !== 'auto')); PALETTE.splice(0, PALETTE.length, ...next.selection.palette);
   }
-  return { RANGES, AXIS_GROUPS, PALETTE, TIME_MODES, CONFIG_TYPES, get DEFAULT_HEADER_RULE() { return DEFAULT_HEADER_RULE; }, get defaultsReady() { return !!defaults; }, requireDefaults, getDefaults, configureDefaults, validateDefaults, validateHeaderRule, createHeaderFormatter, renameHeaders, validateProfile, splitConfig, migrateProfiles, numeric, rangeFor, keyOf, normalizeHeader, colorAt, parseTextTime, readSheet, axesFor, axisIdFor, axisRegionFor, axisRegionLabel, nearest, intervalStats, formatNumber, formatTime, formatDuration, validateConfig, validateAxisLimits, validateAxisRegions };
+  return { RANGES, AXIS_GROUPS, PALETTE, TIME_MODES, CONFIG_TYPES, get DEFAULT_HEADER_RULE() { return DEFAULT_HEADER_RULE; }, get defaultsReady() { return !!defaults; }, requireDefaults, getDefaults, configureDefaults, validateDefaults, validateHeaderRule, createHeaderFormatter, renameHeaders, validateProfile, validateProfiles, validateAverageDecimals, formatAverage, numeric, rangeFor, keyOf, normalizeHeader, colorAt, parseTextTime, readSheet, axesFor, axisIdFor, axisRegionFor, axisRegionLabel, nearest, intervalStats, formatNumber, formatTime, formatDuration, validateAxisLimits, validateAxisRegions };
 });

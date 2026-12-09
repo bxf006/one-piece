@@ -25,8 +25,8 @@ function request(url, method = 'GET') {
   });
 }
 
-test('preview serves the three cloud JSON bundles unchanged without caching', async () => {
-  for (const type of ['axes', 'regex', 'selection']) {
+test('preview serves the two cloud JSON bundles unchanged without caching', async () => {
+  for (const type of ['base', 'selection']) {
     const response = await request(`/configs/${type}.json?refresh=1`);
     assert.equal(response.status, 200);
     assert.equal(response.headers['Content-Type'], 'application/json; charset=utf-8');
@@ -36,21 +36,21 @@ test('preview serves the three cloud JSON bundles unchanged without caching', as
 });
 
 test('preview HEAD returns JSON metadata without a response body', async () => {
-  const response = await request('/configs/axes.json', 'HEAD');
+  const response = await request('/configs/base.json', 'HEAD');
   assert.equal(response.status, 200);
   assert.match(response.headers['Content-Type'], /application\/json/);
   assert.equal(response.body.length, 0);
 });
 
 test('preview rejects write/delete methods and unlisted files without changing cloud files', async () => {
-  const before = fs.readFileSync(path.join(root, 'configs', 'axes.json'));
+  const before = fs.readFileSync(path.join(root, 'configs', 'base.json'));
   for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
-    const response = await request('/configs/axes.json', method);
+    const response = await request('/configs/base.json', method);
     assert.equal(response.status, 405);
     assert.equal(response.headers.Allow, 'GET, HEAD');
   }
   for (const url of ['/src/config-store.js', '/configs/../package.json', '/configs/README.md']) {
     assert.equal((await request(url)).status, 404);
   }
-  assert.deepEqual(fs.readFileSync(path.join(root, 'configs', 'axes.json')), before);
+  assert.deepEqual(fs.readFileSync(path.join(root, 'configs', 'base.json')), before);
 });

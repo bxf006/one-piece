@@ -33,54 +33,28 @@ test('renaming always uses original headers and preserves rows, duplicates, nume
   assert.deepEqual(C.readSheet(wb,'粘贴数据',S,'auto',rule), renamed);
 });
 
-test('each v2 profile owns only its fields and names may repeat in separate categories', () => {
-  const base = { schema: 'curve-viewer', version: 2, name: '设备一' };
-  const configs = [
-    { ...base, type: 'axes', timeMode: 'number', axisLimits: { small: { min: -1, max: 5 } }, axisRegions: { small: { start: 50, end: 100 } } },
-    { ...base, type: 'regex', headerRule: C.DEFAULT_HEADER_RULE },
-    { ...base, type: 'selection', selectedSeries: [{ name:'压力',occurrence:1,sourceName:'原始压力',sourceOccurrence:1,color:'#123456' }], seriesAxes: [{ name:'压力',occurrence:1,sourceName:'原始压力',sourceOccurrence:1,axisId:'small' }] }
-  ];
-  for(const config of configs) assert.deepEqual(C.validateProfile(JSON.parse(JSON.stringify(config))),config);
-  for(const [type,field,value] of [['axes','selectedSeries',[]],['axes','seriesAxes',[]],['selection','axisLimits',{}],['selection','headerRule',C.DEFAULT_HEADER_RULE],['regex','timeMode','auto']]) {
-    assert.throws(()=>C.validateProfile({...configs.find(c=>c.type===type),[field]:value}),/混入/);
-  }
-  assert.throws(()=>C.validateProfile({...configs[2],selectedSeries:[{name:'压力',occurrence:1,sourceName:'原始压力',sourceOccurrence:0}]}),/原始列名/);
+test('base profiles combine axes, header rules and mean precision while selection fields remain separate', () => {
+  const base = C.validateProfile({schema:'curve-viewer',version:2,type:'base',name:'设备',...C.getDefaults('base')});
+  const selection = {schema:'curve-viewer',version:2,type:'selection',name:'设备',selectedSeries:[{name:'压力',occurrence:1,sourceName:'原始压力',sourceOccurrence:1,color:'#123456'}],seriesAxes:[{name:'压力',occurrence:1,sourceName:'原始压力',sourceOccurrence:1,axisId:'small'}]};
+  assert.deepEqual(C.validateProfile(base),base); assert.deepEqual(C.validateProfile(selection),selection);
+  assert.equal(base.averageDecimals,3); assert.ok(base.headerRule); assert.ok(base.axisRegions); assert.equal(base.selectedSeries,undefined);
+  for(const field of ['timeMode','axisLimits','axisRegions','headerRule','averageDecimals']) assert.throws(()=>C.validateProfile({...selection,[field]:base[field]}),/混入/);
+  for(const field of ['selectedSeries','seriesAxes']) assert.throws(()=>C.validateProfile({...base,[field]:[]}),/混入/);
+  assert.throws(()=>C.validateProfile({...selection,selectedSeries:[{name:'压力',occurrence:1,sourceName:'原始压力',sourceOccurrence:0}]}),/原始列名/);
+  assert.throws(()=>C.validateProfile({...base,type:'axes'})); assert.throws(()=>C.validateProfile({...base,type:'regex'})); assert.throws(()=>C.validateProfile({...base,version:1}));
 });
 
-test('legacy combined configs migrate to independent axes and selection profiles without losing bounds or colors', () => {
-  const legacy = { schema:'curve-viewer',version:1,name:'旧配置',timeMode:'excel',selectedSeries:[{name:'温度',occurrence:1,color:'#123456'}],axisLimits:{thermal:{min:-40,max:60}},axisRegions:{thermal:{start:20,end:70}},seriesAxes:[{name:'温度',occurrence:1,axisId:'thermal'}] };
-  const [axes,selection] = C.splitConfig(legacy);
-  assert.equal(axes.type,'axes'); assert.equal(axes.selectedSeries,undefined); assert.equal(axes.headerRule,undefined);
-  assert.equal(axes.timeMode,'excel'); assert.deepEqual(axes.axisLimits,legacy.axisLimits); assert.deepEqual(axes.axisRegions,legacy.axisRegions); assert.equal(axes.seriesAxes,undefined); assert.deepEqual(selection.seriesAxes,legacy.seriesAxes);
-  assert.equal(selection.type,'selection'); assert.deepEqual(selection.selectedSeries,legacy.selectedSeries); assert.equal(selection.axisLimits,undefined); assert.equal(selection.timeMode,undefined);
-  assert.deepEqual(C.splitConfig(axes),[axes]); assert.deepEqual(C.splitConfig(selection),[selection]);
+test('mean precision is an explicit validated base field and controls fixed decimal display only', () => {
+  const base = {schema:'curve-viewer',version:2,type:'base',name:'精度',...C.getDefaults('base')};
+  for(const digits of [0,1,3,12]) assert.equal(C.validateProfile({...base,averageDecimals:digits}).averageDecimals,digits);
+  for(const invalid of [undefined,null,'3',-1,13,1.5,Infinity]) assert.throws(()=>C.validateProfile({...base,averageDecimals:invalid}),/小数位/);
+  assert.equal(C.formatAverage(1), '1.000'); assert.equal(C.formatAverage(1/3), '0.333'); assert.equal(C.formatAverage(1.23456,2),'1.23');
+  assert.equal(C.formatAverage(1.9,0),'2'); assert.equal(C.formatAverage(0,3),'0.000'); assert.equal(C.formatAverage(null,3),'—');
+  assert.equal(C.formatNumber(1),'1');
 });
 
-test('old axis-owned assignments migrate into matching legacy selections and preserve new explicit assignments', () => {
-  const base = {schema:'curve-viewer',version:2,name:'设备'};
-  const seriesAxes = [{name:'压力',occurrence:1,sourceName:'原始压力',sourceOccurrence:1,axisId:'auto'}];
-  const oldAxes = {...base,type:'axes',timeMode:'auto',seriesAxes};
-  const oldSelection = {...base,type:'selection',selectedSeries:[{name:'温度',occurrence:1,color:'#123456'}]};
-  const migrated = C.migrateProfiles([oldAxes,oldSelection]);
-  assert.equal(migrated.length,2);assert.equal(migrated[0].seriesAxes,undefined);
-  assert.deepEqual(migrated[1].seriesAxes,seriesAxes);assert.deepEqual(migrated[1].selectedSeries,oldSelection.selectedSeries);
-  const explicit = {...oldSelection,seriesAxes:[]};
-  const protectedProfiles = C.migrateProfiles([oldAxes,explicit]);
-  assert.deepEqual(protectedProfiles.find(c=>c.type==='selection'&&c.name==='设备').seriesAxes,[]);
-  const backup = protectedProfiles.find(c=>c.name==='设备（旧坐标分配）');
-  assert.deepEqual(backup.selectedSeries,[]);assert.deepEqual(backup.seriesAxes,seriesAxes);
-  assert.deepEqual(C.migrateProfiles(protectedProfiles),protectedProfiles);
-  assert.equal(C.migrateProfiles([oldAxes])[1].name,'设备（旧坐标分配）');
-  assert.throws(()=>C.migrateProfiles([{...oldAxes,seriesAxes:[{...seriesAxes[0],axisId:'unknown'}]}]),/分配无效/);
-});
-
-test('the last legacy axis choice determines assignments when the last selection has a different name', () => {
-  const base = {schema:'curve-viewer',version:2};
-  const oldSelection = {...base,type:'selection',name:'曲线',selectedSeries:[{name:'温度',occurrence:1}]};
-  const assigned = {...base,type:'axes',name:'曲线',seriesAxes:[{name:'温度',occurrence:1,axisId:'medium'}]};
-  const automatic = {...base,type:'axes',name:'自动',seriesAxes:[]};
-  const last = {axes:{source:'local',name:'自动'},selection:{source:'local',name:'曲线'}};
-  const migrated=C.migrateProfiles([assigned,automatic,oldSelection],last);
-  assert.deepEqual(migrated.find(c=>c.type==='selection').seriesAxes,[]);
-  assert.deepEqual(migrated.find(c=>c.name==='曲线（旧坐标分配）').seriesAxes,assigned.seriesAxes);
+test('same names are permitted across base and selection but rejected within one category', () => {
+  const base = C.validateProfile({schema:'curve-viewer',version:2,type:'base',name:'设备',...C.getDefaults('base')});
+  const selection = {schema:'curve-viewer',version:2,type:'selection',name:'设备',selectedSeries:[],seriesAxes:[]};
+  assert.deepEqual(C.validateProfiles([base,selection]),[base,selection]); assert.throws(()=>C.validateProfiles([base,base]),/重复/);
 });

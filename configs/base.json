@@ -1,0 +1,79 @@
+{
+  "schema": "curve-viewer-bundle",
+  "version": 1,
+  "type": "base",
+  "defaults": {
+    "timeMode": "auto",
+    "axisLimits": {},
+    "axisRegions": {
+      "small": {
+        "start": 80,
+        "end": 100
+      },
+      "thermal": {
+        "start": 25,
+        "end": 80
+      },
+      "medium": {
+        "start": 0,
+        "end": 25
+      },
+      "large": {
+        "start": 0,
+        "end": 100
+      },
+      "auto": {
+        "start": 0,
+        "end": 100
+      }
+    },
+    "axisGroups": [
+      {
+        "id": "small",
+        "min": 0,
+        "max": 10,
+        "label": "0 ~ 10",
+        "color": "#5465e8"
+      },
+      {
+        "id": "thermal",
+        "min": -40,
+        "max": 100,
+        "label": "−40 ~ 100",
+        "color": "#16a58e"
+      },
+      {
+        "id": "medium",
+        "min": 0,
+        "max": 1000,
+        "label": "0 ~ 1,000",
+        "color": "#e29533"
+      },
+      {
+        "id": "large",
+        "min": 0,
+        "max": 10000,
+        "label": "0 ~ 10,000",
+        "color": "#df6680"
+      },
+      {
+        "id": "auto",
+        "label": "自动",
+        "color": "#687386"
+      }
+    ],
+    "autoBounds": {
+      "paddingPercent": 5,
+      "minimumConstantPadding": 1,
+      "roundOutward": true
+    },
+    "headerRule": {
+      "enabled": true,
+      "pattern": "^.*\\/\\s*([^/()]*?\\S)\\s*\\([^()]*\\)\\s*\\[\\s*([^\\[\\]]*?\\S)\\s*\\]\\s*$",
+      "flags": "",
+      "replacement": "$1[$2]"
+    },
+    "averageDecimals": 3
+  },
+  "configs": []
+}

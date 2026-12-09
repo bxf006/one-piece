@@ -22,12 +22,13 @@ test('browser core has no built-in default configuration before the JSON documen
 
 test('changing only JSON defaults changes grouping, regions, padding, headers, time and colors', async () => {
   const files = documents(), { core, store } = browserCore();
-  files.axes.defaults.timeMode = 'text';
-  files.axes.defaults.axisGroups.find(g => g.id === 'small').max = 20;
-  files.axes.defaults.axisGroups.find(g => g.id === 'small').label = '自定义小范围';
-  files.axes.defaults.axisRegions.small = { start: 15, end: 35 };
-  files.axes.defaults.autoBounds.paddingPercent = 10;
-  files.regex.defaults.headerRule = { enabled: true, pattern: '^PREFIX/(.*)$', flags: '', replacement: '改名_$1' };
+  files.base.defaults.timeMode = 'text';
+  files.base.defaults.axisGroups.find(g => g.id === 'small').max = 20;
+  files.base.defaults.axisGroups.find(g => g.id === 'small').label = '自定义小范围';
+  files.base.defaults.axisRegions.small = { start: 15, end: 35 };
+  files.base.defaults.autoBounds.paddingPercent = 10;
+  files.base.defaults.headerRule = { enabled: true, pattern: '^PREFIX/(.*)$', flags: '', replacement: '改名_$1' };
+  files.base.defaults.averageDecimals = 5;
   files.selection.defaults.palette = ['#123456'];
   files.selection.defaults.fallbackColor = { hueStep: 90, saturation: 50, lightness: 40 };
   const loaded = await store.loadCloud(async url => ({ ok: true, status: 200, text: async () => JSON.stringify(files[url.split('/').at(-1).replace('.json', '')]) }));
@@ -40,6 +41,7 @@ test('changing only JSON defaults changes grouping, regions, padding, headers, t
   assert.equal(axis.groupLabel, '自定义小范围'); assert.equal(axis.min, 0); assert.equal(axis.max, 22);
   assert.deepEqual(Array.from(axis.band), [0.15, 0.35]);
   assert.equal(core.colorAt(1), 'hsl(90, 50%, 40%)');
+  assert.equal(core.formatAverage(2), '2.00000');
   const exported = JSON.parse(store.bundle([], 'selection').text);
   assert.deepEqual(exported.defaults, files.selection.defaults);
 });
@@ -48,10 +50,12 @@ test('invalid default updates preserve the last complete default set', () => {
   const { core } = browserCore(), values = Object.fromEntries(Object.entries(documents()).map(([type, doc]) => [type, doc.defaults]));
   core.configureDefaults(values); const before = JSON.stringify(core.getDefaults());
   const mutations = [
-    d => { delete d.axes.axisRegions.medium; },
-    d => { d.axes.axisGroups[1].id = 'small'; },
-    d => { d.axes.autoBounds.paddingPercent = -1; },
-    d => { d.regex.headerRule.pattern = '('; },
+    d => { delete d.base.axisRegions.medium; },
+    d => { d.base.axisGroups[1].id = 'small'; },
+    d => { d.base.autoBounds.paddingPercent = -1; },
+    d => { d.base.headerRule.pattern = '('; },
+    d => { d.base.averageDecimals = -1; },
+    d => { delete d.base.averageDecimals; },
     d => { d.selection.palette = []; },
     d => { d.selection.fallbackColor.lightness = 120; }
   ];
@@ -62,11 +66,11 @@ test('invalid default updates preserve the last complete default set', () => {
 });
 
 test('configuration document upload is recognized as configuration and local import does not change defaults', async () => {
-  const doc = documents().regex, before = C.getDefaults();
+  const doc = documents().base, before = C.getDefaults();
   doc.defaults.headerRule.replacement = 'changed_$1';
-  doc.configs.push({ schema: 'curve-viewer', version: 2, type: 'regex', name: '本地导入', headerRule: doc.defaults.headerRule });
+  doc.configs.push({ schema: 'curve-viewer', version: 2, type: 'base', name: '本地导入', ...doc.defaults });
   const text = JSON.stringify(doc);
-  await assert.rejects(async () => S.readDataFile(Buffer.from(text), 'regex.json'), error => error.code === 'DISPLAY_CONFIG');
+  await assert.rejects(async () => S.readDataFile(Buffer.from(text), 'base.json'), error => error.code === 'DISPLAY_CONFIG');
   assert.equal(R.parseBundle(text)[0].name, '本地导入');
   assert.deepEqual(C.getDefaults(), before);
 });
