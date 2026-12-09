@@ -166,6 +166,13 @@
     if (short || (t >= 0 && t < 86400000)) return clock;
     return d.toISOString().slice(0, 10) + ' ' + clock;
   }
+  function formatDuration(milliseconds) {
+    if (!Number.isFinite(milliseconds)) return '—';
+    const total = Math.round(Math.abs(milliseconds)), seconds = Math.floor(total / 1000);
+    const clock = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(value => String(value).padStart(2, '0')).join(':');
+    const fraction = total % 1000;
+    return clock + (fraction ? '.' + String(fraction).padStart(3, '0') : '');
+  }
   function dataRange(min, max) {
     const rule = requireDefaults().axes.autoBounds, factor = rule.paddingPercent / 100, span = max - min;
     const padding = min === max ? Math.max(rule.minimumConstantPadding, Math.abs(min) * factor) : Number.isFinite(span) ? span * factor : max * factor - min * factor;
@@ -382,5 +389,5 @@
     defaults = next; DEFAULT_HEADER_RULE = Object.freeze({ ...next.regex.headerRule });
     AXIS_GROUPS.splice(0, AXIS_GROUPS.length, ...groups); RANGES.splice(0, RANGES.length, ...groups.filter(g => g.id !== 'auto')); PALETTE.splice(0, PALETTE.length, ...next.selection.palette);
   }
-  return { RANGES, AXIS_GROUPS, PALETTE, TIME_MODES, CONFIG_TYPES, get DEFAULT_HEADER_RULE() { return DEFAULT_HEADER_RULE; }, get defaultsReady() { return !!defaults; }, requireDefaults, getDefaults, configureDefaults, validateDefaults, validateHeaderRule, createHeaderFormatter, renameHeaders, validateProfile, splitConfig, migrateProfiles, numeric, rangeFor, keyOf, normalizeHeader, colorAt, parseTextTime, readSheet, axesFor, axisIdFor, axisRegionFor, axisRegionLabel, nearest, intervalStats, formatNumber, formatTime, validateConfig, validateAxisLimits, validateAxisRegions };
+  return { RANGES, AXIS_GROUPS, PALETTE, TIME_MODES, CONFIG_TYPES, get DEFAULT_HEADER_RULE() { return DEFAULT_HEADER_RULE; }, get defaultsReady() { return !!defaults; }, requireDefaults, getDefaults, configureDefaults, validateDefaults, validateHeaderRule, createHeaderFormatter, renameHeaders, validateProfile, splitConfig, migrateProfiles, numeric, rangeFor, keyOf, normalizeHeader, colorAt, parseTextTime, readSheet, axesFor, axisIdFor, axisRegionFor, axisRegionLabel, nearest, intervalStats, formatNumber, formatTime, formatDuration, validateConfig, validateAxisLimits, validateAxisRegions };
 });

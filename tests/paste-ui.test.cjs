@@ -110,10 +110,10 @@ function checkInterval(get, id, checked = true) {
   get('interval-' + id).checked = checked; get('interval-' + id).onchange();
 }
 function intervalCells(get) {
-  return get('interval-table-body').children.map(row => row.children.slice(3).map(cell => cell.textContent));
+  return get('interval-table-body').children.filter(row => row.className !== 'interval-time-row').map(row => row.children.slice(3).map(cell => cell.textContent));
 }
 function intervalPointValues(get) {
-  return get('interval-table-body').children.map(row => row.children.slice(1, 3).map(cell => cell.textContent));
+  return get('interval-table-body').children.filter(row => row.className !== 'interval-time-row').map(row => row.children.slice(1, 3).map(cell => cell.textContent));
 }
 function intervalKey(get, handle, key) {
   get('interval-' + handle).onkeydown({ key, preventDefault() {}, stopPropagation() {} });
@@ -130,11 +130,11 @@ test('interval cursors show only checked statistics and use valid samples includ
   assert.equal(get('interval-end').getAttribute('aria-valuenow'), '3');
   assert.equal(get('interval-results').hidden, false);
   assert.deepEqual(intervalPointValues(get), [['-2', '2'], ['8', '0'], ['—', '—']]);
-  assert.deepEqual(get('interval-table-head').children[0].children.map(cell => cell.textContent), ['序列', 'A 值', 'B 值']);
+  assert.deepEqual(get('interval-table-head').children[0].children.map(cell => cell.textContent), ['序列', 'A 处值', 'B 处值']);
   checkInterval(get, 'max'); checkInterval(get, 'min'); checkInterval(get, 'mean');
   assert.equal(get('interval-results').hidden, false);
   assert.deepEqual(intervalCells(get), [['6', '-2', '2'], ['8', '0', '4'], ['—', '—', '—']]);
-  assert.match(get('interval-table-body').children[0].children[5].title, /3 个有效采样点/);
+  assert.match(get('interval-table-body').children[1].children[5].title, /3 个有效采样点/);
   checkInterval(get, 'min', false);
   assert.deepEqual(intervalCells(get)[0], ['6', '2']);
   const start = get('interval-start'), event = { button: 0, pointerId: 1, clientX: 100 + chart.convertToPixel({}, 0), clientY: 200, preventDefault() {}, stopPropagation() {} };
@@ -143,7 +143,7 @@ test('interval cursors show only checked statistics and use valid samples includ
   assert.deepEqual(intervalPointValues(get)[0], ['100', '2']);
   assert.deepEqual([chart.option.dataZoom[0].start, chart.option.dataZoom[0].end], [0, 100]);
   get('series-search').value = '温度'; get('select-none').onclick();
-  assert.equal(get('interval-table-body').children.length, 2);
+  assert.equal(get('interval-table-body').children.length, 3);
   checkInterval(get, 'enabled', false);
   assert.equal(get('interval-results').hidden, true); assert.equal(start.hidden, true); assert.equal(get('interval-max').disabled, true);
   checkInterval(get, 'enabled'); assert.equal(get('interval-results').hidden, false);
@@ -182,7 +182,7 @@ test('A and B values are always visible with interval cursors and follow actual 
   assert.equal(get('interval-results').hidden, false);
   for (const key of ['max', 'min', 'mean']) assert.equal(get('interval-' + key).checked, false);
   assert.deepEqual(intervalPointValues(get), [['—', '-5'], ['20', '40']]);
-  assert.match(get('interval-table-body').children[0].children[1].title, /第 3 行.*无有效数值/);
+  assert.match(get('interval-table-body').children[1].children[1].title, /第 3 行.*无有效数值/);
   intervalKey(get, 'start', 'ArrowRight'); intervalKey(get, 'end', 'Home');
   // Repeated times use the first original row at that time, as the single cursor does.
   assert.deepEqual(intervalPointValues(get), [['7', '7'], ['30', '30']]);
@@ -202,12 +202,42 @@ test('interval sample statistics support category labels, repeated dates and emp
   await get('paste-load').onclick(); checkInterval(get, 'enabled'); checkInterval(get, 'mean');
   assert.equal(get('interval-empty').hidden, false);
   get('select-all').onclick(); intervalKey(get, 'start', 'Home'); intervalKey(get, 'end', 'End');
-  assert.deepEqual(intervalCells(get), [['2']]); assert.match(get('interval-summary').textContent, /甲.*丙/);
+  assert.deepEqual(intervalCells(get), [['2']]); assert.match(get('interval-table-body').children[0].textContent, /甲.*丙/);
   enter('时间\t温度\n2026-12-09 08:00:00\t1\n2026-12-09 08:00:01\t3\n2026-12-09 08:00:01\t5\n2026-12-09 08:00:02\t7');
   get('paste-time-mode').value = 'date'; await get('paste-load').onclick(); get('select-all').onclick();
   intervalKey(get, 'start', 'Home'); intervalKey(get, 'end', 'Home'); intervalKey(get, 'end', 'ArrowRight');
   assert.deepEqual(intervalCells(get), [['3']]);
-  assert.match(get('interval-results-range').textContent, /2026-12-09 08:00:00.*2026-12-09 08:00:01/);
+  assert.match(get('interval-table-body').children[0].textContent, /2026-12-09 08:00:00.*2026-12-09 08:00:01/);
+});
+
+test('the shared statistics table shows endpoint series values, leaves time statistics blank and displays live elapsed time above the plot', async () => {
+  const app = await setup(), { get, enter, chart } = app;
+  enter('时间\t温度\t压力\n2026-12-09 08:00:00\t1001\t0\n2026-12-09 08:30:05\t11\t-1\n2026-12-09 09:30:10\t22\t0\n2026-12-09 10:00:15\t1004\t5');
+  get('paste-time-mode').value = 'date'; await get('paste-load').onclick(); get('select-all').onclick();
+  checkInterval(get, 'enabled'); for (const key of ['max', 'min', 'mean']) checkInterval(get, key);
+  assert.deepEqual(intervalPointValues(get), [['11', '22'], ['-1', '0']]);
+  assert.deepEqual(intervalCells(get), [['22', '11', '16.5'], ['0', '-1', '-0.5']]);
+  const timeRow = get('interval-table-body').children[0];
+  assert.equal(timeRow.className, 'interval-time-row');
+  assert.deepEqual(timeRow.children.slice(1).map(cell => cell.textContent), ['2026-12-09 08:30:05', '2026-12-09 09:30:10', '', '', '']);
+  assert.equal(get('interval-duration').textContent, 'A–B 时长 01:00:05'); assert.equal(get('interval-duration').hidden, false);
+  intervalKey(get, 'end', 'End'); assert.equal(get('interval-duration').textContent, 'A–B 时长 01:30:10');
+  assert.deepEqual(intervalPointValues(get)[0], ['11', '1,004']);
+  chart.dispatchAction({ type: 'dataZoom', start: 0, end: 20 }); app.resize();
+  assert.equal(get('interval-duration').textContent, 'A–B 时长 01:30:10');
+  get('clear-data').onclick(); assert.equal(get('interval-duration').hidden, true); assert.equal(get('interval-duration').textContent, '');
+});
+
+test('elapsed time supports multi-day dates, milliseconds, Excel and Unix units, and does not treat text row spacing as time', async () => {
+  const { get, enter } = await setup();
+  const load = async (text, mode) => { enter(text); get('paste-time-mode').value = mode; await get('paste-load').onclick(); get('select-all').onclick(); };
+  await load('时间\t温度\n2026-12-08 23:59:59.250\t1\n2026-12-10 01:01:00.750\t2', 'date'); checkInterval(get, 'enabled');
+  assert.equal(get('interval-duration').textContent, 'A–B 时长 25:01:01.500');
+  await load('时间\t温度\n0\t1\n3661\t2', 'unix-s'); assert.equal(get('interval-duration').textContent, 'A–B 时长 01:01:01');
+  await load('时间\t温度\n0\t1\n3661000\t2', 'unix-ms'); assert.equal(get('interval-duration').textContent, 'A–B 时长 01:01:01');
+  await load('时间\t温度\n46000\t1\n46001.5\t2', 'excel'); assert.equal(get('interval-duration').textContent, 'A–B 时长 36:00:00');
+  await load('时间\t温度\n0\t1\n3661\t2', 'number'); assert.equal(get('interval-duration').textContent, 'A–B 时长 01:01:01'); assert.match(get('interval-duration').title, /按秒/);
+  await load('时间\t温度\n甲\t1\n乙\t2', 'text'); assert.equal(get('interval-duration').textContent, 'A–B 时长 —');
 });
 
 function editHeaderRule(get, rule, apply = true) {

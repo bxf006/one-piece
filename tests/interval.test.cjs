@@ -2,6 +2,16 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { intervalStats } = require('../src/core.js');
 
+test('elapsed time uses hours, minutes and seconds without wrapping after one day and preserves fractional seconds', () => {
+  const { formatDuration } = require('../src/core.js');
+  assert.equal(formatDuration(0), '00:00:00');
+  assert.equal(formatDuration(3661000), '01:01:01');
+  assert.equal(formatDuration(90061500), '25:01:01.500');
+  assert.equal(formatDuration(-751), '00:00:00.751');
+  assert.equal(formatDuration(999.6), '00:00:01');
+  assert.equal(formatDuration(NaN), '—');
+});
+
 test('inclusive interval statistics retain unsorted rows and duplicate times and skip missing values per series', () => {
   const rows = [
     { x: 4, values: [999, 999] },

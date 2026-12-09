@@ -386,15 +386,27 @@
     if (metrics.length && (interval.cache?.data !== data || interval.cache?.key !== key)) {
       interval.cache = { data, key, stats: C.intervalStats(data.rows, columns, ...interval.bounds) };
     }
-    $('interval-results-range').textContent = `A ${intervalTime(interval.bounds[0])} → B ${intervalTime(interval.bounds[1])}`;
+    $('interval-results-range').textContent = 'A、B 列显示对应游标处各序列的数值';
     const head = document.createElement('tr');
-    for (const [index, title] of ['序列', 'A 值', 'B 值', ...metrics.map(key => INTERVAL_METRICS[key])].entries()) {
+    for (const [index, title] of ['序列', 'A 处值', 'B 处值', ...metrics.map(key => INTERVAL_METRICS[key])].entries()) {
       const th = document.createElement('th'); th.scope = 'col'; th.textContent = title;
       if (index === 1 || index === 2) th.className = index === 1 ? 'interval-point-a' : 'interval-point-b';
       head.append(th);
     }
     $('interval-table-head').replaceChildren(head);
     const body = document.createDocumentFragment();
+    const timeRow = document.createElement('tr'), timeName = document.createElement('th');
+    timeRow.className = 'interval-time-row'; timeName.scope = 'row'; timeName.textContent = data.timeName || '时间';
+    timeName.title = '横轴时间，仅显示 A、B 时刻，不参与区间数值统计'; timeRow.append(timeName);
+    endpoints.forEach((point, endpoint) => {
+      const cell = document.createElement('td'); cell.className = endpoint ? 'interval-point-b' : 'interval-point-a';
+      cell.textContent = intervalTime(point.x); cell.title = cell.textContent; timeRow.append(cell);
+    });
+    for (const metric of metrics) {
+      const cell = document.createElement('td'); cell.setAttribute('aria-label', '时间不参与' + INTERVAL_METRICS[metric] + '统计');
+      cell.textContent = ''; timeRow.append(cell);
+    }
+    body.append(timeRow);
     series.forEach((s, index) => {
       const row = document.createElement('tr'), name = document.createElement('th'), swatch = document.createElement('span');
       name.scope = 'row'; name.title = s.label; swatch.className = 'swatch'; swatch.style.background = s.color;
@@ -416,6 +428,7 @@
   }
   function refreshInterval() {
     const enabled = interval.enabled && !!state.data;
+    $('interval-duration').hidden = !enabled;
     $('interval-enabled').disabled = !state.data; $('interval-enabled').checked = interval.enabled;
     for (const key of Object.keys(INTERVAL_METRICS)) {
       const input = $('interval-' + key); input.disabled = !enabled; input.checked = interval.metrics.has(key);
@@ -423,12 +436,16 @@
     $('interval-reset').disabled = !enabled;
     for (const id of ['interval-start', 'interval-end', 'interval-band']) $(id).hidden = true;
     if (!enabled) {
-      $('interval-summary').textContent = state.data ? '启用后显示 A、B 处数值，可另选区间统计项' : '载入数据后可启用区间游标';
+      $('interval-duration').textContent = '';
+      $('interval-summary').textContent = state.data ? '启用后在表格中显示 A、B 处各序列的数值' : '载入数据后可启用区间游标';
       return;
     }
     initializeInterval();
     const bounds = interval.bounds, grid = state.plot, width = chart.getWidth(), height = chart.getHeight() - grid.top - grid.bottom;
-    $('interval-summary').textContent = `A ${intervalTime(bounds[0])} → B ${intervalTime(bounds[1])}`;
+    const duration = $('interval-duration'), span = bounds[1] - bounds[0];
+    duration.textContent = `A–B 时长 ${state.data.kind === 'category' ? '—' : C.formatDuration(state.data.kind === 'time' ? span : span * 1000)}`;
+    duration.title = state.data.kind === 'category' ? '文本顺序没有时间单位，请选择日期或时间格式以显示时长' : state.data.kind === 'value' ? '格式为时:分:秒；普通数值时间按秒换算' : '格式为时:分:秒，有毫秒时保留三位；超过 24 小时不回绕';
+    $('interval-summary').textContent = '拖动 A、B 竖线调整区间';
     const pixels = bounds.map(x => chart.convertToPixel({ xAxisIndex: 0 }, x));
     ['interval-start', 'interval-end'].forEach((id, index) => {
       const handle = $(id), x = pixels[index];
