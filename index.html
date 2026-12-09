@@ -11,6 +11,21 @@
 @media(max-width:800px){.workspace{display:flex;flex-direction:column;padding:18px 12px;gap:16px}.main{order:0}.sidebar{order:1;display:grid;grid-template-columns:1fr 1fr;gap:12px}.sidebar-note{grid-column:1/-1}.intro h2{font-size:21px}.summary{grid-template-columns:1.4fr 1fr 1fr 1fr}.stat{padding:12px 10px}.stat-label{font-size:11px}.stat-label svg{display:none}.stat-value.file{font-size:12px}.stat-value{font-size:20px}.chart-toolbar{padding:17px}.axis-legend{padding-left:17px}.chart-footer{padding:12px 15px;font-size:11px}.chart-footer>span:last-child{display:none}.detail-bar{font-size:11px}.chart{height:420px}.series-list{max-height:350px}.config-actions{flex-direction:column}}
 @media(max-width:480px){.sidebar{display:flex}.summary{grid-template-columns:1fr 1fr}.intro .demo-tag{display:none}.chart-controls{gap:6px}.stat-label{font-size:12px}.config-actions{flex-direction:row}}
 
+/* Interval cursors share the plot coordinates; statistics stay outside the canvas. */
+.chart-body{display:flex;flex:1;min-height:0;min-width:0}.chart-body>.chart-scroll{min-width:0}
+.interval-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;padding:5px 9px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#fafbff;font-size:12px;flex-shrink:0}
+.interval-toolbar label{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer}.interval-toggle{font-weight:600;color:#4656bb}.interval-toolbar input{width:14px;height:14px;margin:0;accent-color:var(--accent)}.interval-toolbar label:has(input:disabled){opacity:.5;cursor:default}
+.interval-metrics{display:flex;align-items:center;gap:12px}.interval-toolbar button{font-size:11px;min-height:25px;padding:3px 7px}.interval-summary{color:var(--muted);font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.interval-band{position:absolute;background:#5465e80d;pointer-events:none;z-index:1}
+.interval-cursor{--cursor-color:#5465e8;position:absolute;z-index:4;width:20px;min-height:0;padding:0;transform:translateX(-50%);border:0;border-radius:0;background:transparent;color:var(--cursor-color);cursor:ew-resize;touch-action:none;user-select:none;transition:none}
+.interval-cursor::before{content:'';position:absolute;top:0;bottom:0;left:9px;border-left:2px solid currentColor}.interval-cursor:hover{background:#5465e818;border:0}.interval-cursor:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.interval-cursor span{position:absolute;left:50%;top:-23px;transform:translateX(-50%);min-width:22px;border-radius:4px 4px 0 0;background:var(--cursor-color);color:white;padding:3px 5px;font:600 11px/16px 'Segoe UI',sans-serif}
+.interval-end{--cursor-color:#d48427}.interval-end:hover{background:#d4842718}
+.interval-results{display:flex;flex-direction:column;flex:0 0 auto;width:38%;min-width:280px;max-width:440px;min-height:0;border-left:1px solid var(--line);background:#fff}
+.interval-results-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 5px;font-size:12px}.interval-results-heading>span{font-size:10px;color:var(--muted)}.interval-results-range{font-size:11px;line-height:1.6;color:var(--muted);margin:0;padding:0 12px 9px;overflow-wrap:anywhere}
+.interval-table-scroll{flex:1;min-height:0;overflow:auto}.interval-results table{border-collapse:separate;border-spacing:0;width:100%;font-size:12px;white-space:nowrap}.interval-results th,.interval-results td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}.interval-results thead th{position:sticky;top:0;z-index:1;background:#f4f6fc;color:#647087;font-size:11px;font-weight:500}.interval-results th:first-child{text-align:left}.interval-results tbody th{font-weight:400;max-width:180px;overflow:hidden;text-overflow:ellipsis}.interval-results tbody th .swatch{display:inline-block;vertical-align:middle;width:10px;margin-right:6px}.interval-results tbody tr:hover{background:#fafbff}.interval-results .empty-list{padding:10px 12px}.interval-note{margin:0;padding:8px 12px;border-top:1px solid var(--line);font-size:10px;line-height:1.6;color:var(--muted)}
+@media(max-width:1100px){.chart-body{flex-direction:column}.interval-results{width:100%;min-width:0;max-width:none;max-height:210px;border-left:0;border-top:1px solid var(--line)}.interval-results-heading{padding-top:7px}.interval-results-range{padding-bottom:5px}.interval-note{display:none}}
+
 /* Workspace tabs and Excel clipboard entry. */
 .workspace-tabs{display:flex;gap:6px;max-width:1920px;margin:auto;padding:14px 28px 0;border-bottom:1px solid var(--line)}
 .workspace-tabs button{border:0;border-radius:8px 8px 0 0;padding:12px 20px;background:transparent;color:var(--muted);border-bottom:3px solid transparent}
@@ -134,7 +149,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
       </div></details>
     </aside>
     <main class="main">
-      <section class="panel chart-panel"><div class="chart-toolbar"><button id="toggle-sidebar" aria-controls="series-sidebar" aria-expanded="true" aria-label="收起序列与配置" title="收起序列与配置"><svg aria-hidden="true"><use href="#icon-sidebar"/></svg></button><span id="chart-subtitle" class="visually-hidden">等待上传或粘贴数据</span><div class="chart-controls"><select id="sheet-select" class="select-control" aria-label="工作表"></select><select id="time-mode" class="select-control" aria-label="时间格式"><option value="auto">时间格式：自动</option><option value="excel">Excel 日期数值</option><option value="date">日期 / 时分秒</option><option value="number">数值时间</option><option value="unix-s">Unix 时间戳（秒）</option><option value="unix-ms">Unix 时间戳（毫秒）</option><option value="text">文本 / 原始顺序</option></select><button id="series-axis-settings" title="为每条曲线指定坐标组">曲线坐标</button><button id="axis-settings" title="调整纵坐标轴上下限">坐标范围</button><button id="reset-zoom"><svg><use href="#icon-reset"/></svg>重置视图</button><button id="clear-data" title="清空当前数据、粘贴内容和曲线标记">清空数据</button></div><span id="hover-status" role="status" title="Ctrl + 左键切换跟随；Ctrl + 右键切换标签；Ctrl + 滚轮缩放">跟随：关 · 标签：开</span></div><div id="axis-legend" class="axis-legend"></div><div class="chart-scroll"><div id="plot-wrap" class="plot-wrap"><div id="chart" class="chart" role="img" aria-label="多坐标轴时间序列曲线图" aria-describedby="chart-subtitle time-summary"></div><div id="chart-empty" class="chart-empty" hidden>勾选左侧序列，开始查看曲线</div><div id="cursor-line" class="cursor-line" hidden></div><div id="cursor-label" class="cursor-label" hidden></div><div id="hover-card" class="hover-card" hidden></div></div></div></section>
+      <section class="panel chart-panel"><div class="chart-toolbar"><button id="toggle-sidebar" aria-controls="series-sidebar" aria-expanded="true" aria-label="收起序列与配置" title="收起序列与配置"><svg aria-hidden="true"><use href="#icon-sidebar"/></svg></button><span id="chart-subtitle" class="visually-hidden">等待上传或粘贴数据</span><div class="chart-controls"><select id="sheet-select" class="select-control" aria-label="工作表"></select><select id="time-mode" class="select-control" aria-label="时间格式"><option value="auto">时间格式：自动</option><option value="excel">Excel 日期数值</option><option value="date">日期 / 时分秒</option><option value="number">数值时间</option><option value="unix-s">Unix 时间戳（秒）</option><option value="unix-ms">Unix 时间戳（毫秒）</option><option value="text">文本 / 原始顺序</option></select><button id="series-axis-settings" title="为每条曲线指定坐标组">曲线坐标</button><button id="axis-settings" title="调整纵坐标轴上下限">坐标范围</button><button id="reset-zoom"><svg><use href="#icon-reset"/></svg>重置视图</button><button id="clear-data" title="清空当前数据、粘贴内容和曲线标记">清空数据</button></div><span id="hover-status" role="status" title="Ctrl + 左键切换跟随；Ctrl + 右键切换标签；Ctrl + 滚轮缩放">跟随：关 · 标签：开</span></div><div class="interval-toolbar" role="group" aria-label="区间游标与统计"><label class="interval-toggle"><input id="interval-enabled" type="checkbox" disabled>区间游标</label><div class="interval-metrics" role="group" aria-label="区间统计项"><label><input id="interval-max" type="checkbox" disabled>最大值</label><label><input id="interval-min" type="checkbox" disabled>最小值</label><label><input id="interval-mean" type="checkbox" disabled>平均值</label></div><button id="interval-reset" type="button" title="在当前可见范围重新放置区间游标" disabled>重置区间</button><span id="interval-summary" class="interval-summary" title="拖动 A、B 竖线调整区间；游标吸附实际采样点。统计包含两端，忽略缺失值，平均值为有效采样的算术平均。">载入数据后可启用区间游标</span></div><div id="axis-legend" class="axis-legend"></div><div class="chart-body"><div class="chart-scroll"><div id="plot-wrap" class="plot-wrap"><div id="chart" class="chart" role="img" aria-label="多坐标轴时间序列曲线图" aria-describedby="chart-subtitle time-summary"></div><div id="chart-empty" class="chart-empty" hidden>勾选左侧序列，开始查看曲线</div><div id="interval-band" class="interval-band" hidden></div><button id="interval-start" class="interval-cursor interval-start" type="button" role="slider" aria-label="区间起点 A" aria-orientation="horizontal" aria-describedby="interval-summary" title="拖动起点 A；方向键逐点移动，Home / End 移至边界" hidden><span>A</span></button><button id="interval-end" class="interval-cursor interval-end" type="button" role="slider" aria-label="区间终点 B" aria-orientation="horizontal" aria-describedby="interval-summary" title="拖动终点 B；方向键逐点移动，Home / End 移至边界" hidden><span>B</span></button><div id="cursor-line" class="cursor-line" hidden></div><div id="cursor-label" class="cursor-label" hidden></div><div id="hover-card" class="hover-card" hidden></div></div></div><aside id="interval-results" class="interval-results" aria-label="区间统计结果" hidden><div class="interval-results-heading"><strong>区间统计</strong><span>已勾选曲线</span></div><p id="interval-results-range" class="interval-results-range"></p><div class="interval-table-scroll"><table id="interval-table"><thead id="interval-table-head"></thead><tbody id="interval-table-body"></tbody></table><p id="interval-empty" class="empty-list" hidden>勾选左侧序列后显示统计结果</p></div><p class="interval-note">包含两端采样点 · 跳过缺失值<br>平均值 = 有效采样的算术平均</p></aside></div></section>
       <span id="time-summary" class="visually-hidden">—</span><div class="notice" id="data-notice" role="status" hidden></div>
     </main>
   </div>
@@ -190,7 +205,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
   </dialog>
   <input id="data-input" type="file" accept=".xlsx,.xls,.xlsm,.xlsb,.xltx,.xltm,.xlt,.xlw,.xml,.csv,.json,.txt,.pmsd" hidden><input id="config-input" type="file" accept=".json,application/json" multiple hidden>
   <div class="drop-overlay" id="drop-overlay" hidden>松开以导入文件<small>支持 Excel、CSV、JSON、TXT、PMSD 数据文件或 JSON 显示配置</small></div><div id="loading" class="loading" hidden><span>正在处理…</span></div><div id="toast" class="toast" role="status" hidden></div>
-  <dialog id="help-dialog"><h2>使用说明</h2><p>打开网站后自动读取同目录 configs 中的云端配置；网站需保留同目录下的 vendor 文件夹。上传的数据在浏览器内处理。点击“上传数据”或将文件拖入页面，支持 Excel、CSV、JSON、TXT、PMSD。CSV/TXT 使用制表符、逗号或分号分列，第一行填写列名。</p><p>数据 JSON 支持对象数组（每条记录包含时间和各序列）、带首行列名的二维数组，或 {"columns":[列名],"data":[数据行]}。TXT 按表格文本读取。Excel 表格可通过“粘贴数据”标签载入。</p><p>Excel 支持 .xlsx、.xls、.xlsm、.xlsb、.xltx、.xltm、.xlt、.xlw 以及 Excel 2003 XML（.xml）。可切换工作表，保持原始行顺序；日期数值可按单元格格式自动识别，公式读取文件中保存的计算结果。含宏文件仅提取表格数据，不执行宏。加密文件请先另存为不带打开密码的副本。</p><p>PMSD 可直接导入已支持的 PMSAMPLE v2 采样结构，自动读取字段名称、单位和数值，并识别可选 END1 文件结束块；无效采样保留断点，损坏或不支持的文件会提示并保留原图。建议保留原始文件名，以便结合文件头推断原时区；无法识别时按浏览器本地时区显示并提示。时间显示至毫秒，多个分片不自动合并。</p><p>标题默认规则由 configs/regex.json 的 defaults.headerRule 定义，上传和粘贴均适用。可在“标题正则”中编辑；“恢复默认规则”使用当前已读取的 JSON 默认值。</p><p>第一行为名称，第一列为时间，其余列为数值。数值时间、Excel 日期、日期文本、时分秒均可识别；纯数值默认作为数值时间，Unix 时间戳请手动选择单位。日期按表格中的时间显示，带时区的 ISO 时间统一转为 UTC。数据保持原始行顺序，不按时间排序，曲线按原始行顺序连接。数值或日期横轴仍使用实际时间坐标；时间回退时曲线会向左连接。重复时间保留原行，悬浮时显示最近时间点中最先出现的一条记录。</p><p>每个序列按完整数据的最大最小值，匹配 configs/axes.json 中的默认坐标组；该文件同时定义各组默认区域比例及自动上下限的拓宽、取整规则。同组共用坐标轴，实际自动范围按已勾选曲线的数据计算。点击“曲线坐标”可逐条指定坐标组，点击“坐标范围”可设置手动上下限或恢复自动。手动范围可能隐藏超出部分，原始数据不变；时间横轴通过底部滑块或 Ctrl + 滚轮调整。</p><p>左侧“分类配置”分为坐标轴、标题正则、序列三类，各自保存、导入、切换并记住最后选择。坐标轴配置保存时间格式、纵轴上下限及区域比例；序列配置保存勾选、颜色和所有手动坐标分配，未勾选但已分配的序列也保存，未勾选且未分配的不保存；标题正则配置仅保存标题处理规则。输入名称后点击保存，写入本地 IndexedDB，不会下载文件。同一分类同名会更新，不同分类可同名。本地列表可删除单项；云端列表只读，不提供删除。切换一类不会覆盖其他两类；旧版合并配置导入后自动拆为坐标轴与序列两份。</p><p>“导出”将当前类型的 defaults 默认值和全部本地配置 configs 保存到一个 JSON 文档：axes.json、regex.json 或 selection.json。手动替换项目 configs 目录中对应文件后即可更新云端配置。导出不自动合并已有云端项，需保留时先导入到本地。选中云端项再保存会生成或更新本地副本，不会改写云端文件。</p><p>打开或刷新网页时自动读取相对路径 ./configs/ 下的 axes.json、regex.json、selection.json，无需选择文件夹。更新网站中的 JSON 后，点击“云端配置”标题右侧的“刷新”，即可重新读取。各分类分别记住最后选择与来源，原浏览器配置会一次性迁移到 IndexedDB。更换浏览器、打开地址或清理站点数据会影响本地配置，请用导出功能备份。</p><p>在“标题正则”中点击“编辑标题规则”，可修改正则、标志和替换表达式，用 $1、$2 引用捕获分组，并预览原始标题的处理结果。可停用或恢复默认规则。无匹配或替换后为空时保留原名；无效表达式不会应用。每次从原始列名处理，修改规则不会改变数据、当前勾选或坐标分配。点击应用后，再在标题正则分类中命名保存。</p><p>“坐标轴”分类中的“坐标区域”可设置每组起始、终止百分比（从顶部向下计 0～100%），支持小数、重叠与恢复默认。序列配置按列名及同名出现次序匹配，新配置同时保存原始列名以便跨标题规则复用。上传或“导入到本地”可识别三类 JSON，自动归类；只导入不自动应用。数据文件不包含在配置内。</p><p>曲线区域随窗口大小自动铺满。点击工具栏左侧的侧栏按钮，可收起或展开序列与配置；分类配置默认折叠，点击标题展开。序列数值范围可将鼠标停留在名称上查看。</p><p>在曲线绘图区按 Ctrl + 鼠标左键开启虚线跟随，松开 Ctrl 后移动鼠标即可查看最近时间点；再次按 Ctrl + 左键固定当前位置。Ctrl + 鼠标右键显示或隐藏时间标签和数值框，保留虚线。鼠标移出绘图区后保留最后位置，重新进入后按当前跟随开关继续；普通右键仍打开浏览器菜单。新数据载入时清除旧标记。</p><p>加载数据时只勾选最后一次选择的序列配置中能匹配的序列，未匹配的保持不选；没有选过配置时使用 configs/selection.json 中的 defaults.selectedSeries；交付默认值为空，不勾选任何曲线。可以先选配置再加载数据。点击“清空数据”清除当前曲线、粘贴内容和标记，保留三类配置列表及各自最后的选择。</p><p>数据不离开本机。单文件上限 50 MB，单表最多 250,000 行、512 列；较大数据建议减少同时显示的序列。</p><div class="dialog-actions"><button id="close-help" class="primary">知道了</button></div></dialog>
+  <dialog id="help-dialog"><h2>使用说明</h2><p>打开网站后自动读取同目录 configs 中的云端配置；网站需保留同目录下的 vendor 文件夹。上传的数据在浏览器内处理。点击“上传数据”或将文件拖入页面，支持 Excel、CSV、JSON、TXT、PMSD。CSV/TXT 使用制表符、逗号或分号分列，第一行填写列名。</p><p>数据 JSON 支持对象数组（每条记录包含时间和各序列）、带首行列名的二维数组，或 {"columns":[列名],"data":[数据行]}。TXT 按表格文本读取。Excel 表格可通过“粘贴数据”标签载入。</p><p>Excel 支持 .xlsx、.xls、.xlsm、.xlsb、.xltx、.xltm、.xlt、.xlw 以及 Excel 2003 XML（.xml）。可切换工作表，保持原始行顺序；日期数值可按单元格格式自动识别，公式读取文件中保存的计算结果。含宏文件仅提取表格数据，不执行宏。加密文件请先另存为不带打开密码的副本。</p><p>PMSD 可直接导入已支持的 PMSAMPLE v2 采样结构，自动读取字段名称、单位和数值，并识别可选 END1 文件结束块；无效采样保留断点，损坏或不支持的文件会提示并保留原图。建议保留原始文件名，以便结合文件头推断原时区；无法识别时按浏览器本地时区显示并提示。时间显示至毫秒，多个分片不自动合并。</p><p>标题默认规则由 configs/regex.json 的 defaults.headerRule 定义，上传和粘贴均适用。可在“标题正则”中编辑；“恢复默认规则”使用当前已读取的 JSON 默认值。</p><p>第一行为名称，第一列为时间，其余列为数值。数值时间、Excel 日期、日期文本、时分秒均可识别；纯数值默认作为数值时间，Unix 时间戳请手动选择单位。日期按表格中的时间显示，带时区的 ISO 时间统一转为 UTC。数据保持原始行顺序，不按时间排序，曲线按原始行顺序连接。数值或日期横轴仍使用实际时间坐标；时间回退时曲线会向左连接。重复时间保留原行，悬浮时显示最近时间点中最先出现的一条记录。</p><p>每个序列按完整数据的最大最小值，匹配 configs/axes.json 中的默认坐标组；该文件同时定义各组默认区域比例及自动上下限的拓宽、取整规则。同组共用坐标轴，实际自动范围按已勾选曲线的数据计算。点击“曲线坐标”可逐条指定坐标组，点击“坐标范围”可设置手动上下限或恢复自动。手动范围可能隐藏超出部分，原始数据不变；时间横轴通过底部滑块或 Ctrl + 滚轮调整。</p><p>左侧“分类配置”分为坐标轴、标题正则、序列三类，各自保存、导入、切换并记住最后选择。坐标轴配置保存时间格式、纵轴上下限及区域比例；序列配置保存勾选、颜色和所有手动坐标分配，未勾选但已分配的序列也保存，未勾选且未分配的不保存；标题正则配置仅保存标题处理规则。输入名称后点击保存，写入本地 IndexedDB，不会下载文件。同一分类同名会更新，不同分类可同名。本地列表可删除单项；云端列表只读，不提供删除。切换一类不会覆盖其他两类；旧版合并配置导入后自动拆为坐标轴与序列两份。</p><p>“导出”将当前类型的 defaults 默认值和全部本地配置 configs 保存到一个 JSON 文档：axes.json、regex.json 或 selection.json。手动替换项目 configs 目录中对应文件后即可更新云端配置。导出不自动合并已有云端项，需保留时先导入到本地。选中云端项再保存会生成或更新本地副本，不会改写云端文件。</p><p>打开或刷新网页时自动读取相对路径 ./configs/ 下的 axes.json、regex.json、selection.json，无需选择文件夹。更新网站中的 JSON 后，点击“云端配置”标题右侧的“刷新”，即可重新读取。各分类分别记住最后选择与来源，原浏览器配置会一次性迁移到 IndexedDB。更换浏览器、打开地址或清理站点数据会影响本地配置，请用导出功能备份。</p><p>在“标题正则”中点击“编辑标题规则”，可修改正则、标志和替换表达式，用 $1、$2 引用捕获分组，并预览原始标题的处理结果。可停用或恢复默认规则。无匹配或替换后为空时保留原名；无效表达式不会应用。每次从原始列名处理，修改规则不会改变数据、当前勾选或坐标分配。点击应用后，再在标题正则分类中命名保存。</p><p>“坐标轴”分类中的“坐标区域”可设置每组起始、终止百分比（从顶部向下计 0～100%），支持小数、重叠与恢复默认。序列配置按列名及同名出现次序匹配，新配置同时保存原始列名以便跨标题规则复用。上传或“导入到本地”可识别三类 JSON，自动归类；只导入不自动应用。数据文件不包含在配置内。</p><p>曲线区域随窗口大小自动铺满。点击工具栏左侧的侧栏按钮，可收起或展开序列与配置；分类配置默认折叠，点击标题展开。序列数值范围可将鼠标停留在名称上查看。</p><p>勾选“区间游标”显示 A、B 两条可拖动竖线，吸附实际采样点。再勾选最大值、最小值、平均值，右侧显示所有已勾选曲线在区间内的结果。计算包含两个端点，保留重复时间的有效采样，跳过空白或非数值；平均值为算术平均。竖线聚焦后可用方向键逐点移动，Home / End 移至边界。缩放和平移保留区间，“重置区间”在当前视野重新放置；窄屏结果显示在图下方。</p><p>在曲线绘图区按 Ctrl + 鼠标左键开启虚线跟随，松开 Ctrl 后移动鼠标即可查看最近时间点；再次按 Ctrl + 左键固定当前位置。Ctrl + 鼠标右键显示或隐藏时间标签和数值框，保留虚线。鼠标移出绘图区后保留最后位置，重新进入后按当前跟随开关继续；普通右键仍打开浏览器菜单。新数据载入时清除旧标记。</p><p>加载数据时只勾选最后一次选择的序列配置中能匹配的序列，未匹配的保持不选；没有选过配置时使用 configs/selection.json 中的 defaults.selectedSeries；交付默认值为空，不勾选任何曲线。可以先选配置再加载数据。点击“清空数据”清除当前曲线、粘贴内容和标记，保留三类配置列表及各自最后的选择。</p><p>数据不离开本机。单文件上限 50 MB，单表最多 250,000 行、512 列；较大数据建议减少同时显示的序列。</p><div class="dialog-actions"><button id="close-help" class="primary">知道了</button></div></dialog>
   <script src="vendor/jszip.min.js"></script>
   <script src="vendor/xlsx.full.min.js"></script>
   <script>/* Local data adapters. Excel parsing: SheetJS CE (Apache-2.0); ZIP handling: JSZip (MIT). */
@@ -794,6 +809,29 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     }
     return index;
   }
+  // Inclusive sample statistics; source order and duplicate timestamps are preserved.
+  function intervalStats(rows, columns, from, to) {
+    const lo = Math.min(from, to), hi = Math.max(from, to);
+    const result = columns.map(() => ({ count: 0, min: null, max: null, mean: null }));
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) return result;
+    for (const row of rows) {
+      if (!Number.isFinite(row.x) || row.x < lo || row.x > hi) continue;
+      columns.forEach((column, index) => {
+        const value = row.values[column];
+        if (!Number.isFinite(value)) return;
+        const stat = result[index];
+        stat.count++;
+        stat.min = stat.min === null ? value : Math.min(stat.min, value);
+        stat.max = stat.max === null ? value : Math.max(stat.max, value);
+        if (stat.count === 1) stat.mean = value;
+        else {
+          const delta = value - stat.mean;
+          stat.mean = Number.isFinite(delta) ? stat.mean + delta / stat.count : stat.mean * (1 - 1 / stat.count) + value / stat.count;
+        }
+      });
+    }
+    return result;
+  }
   const TIME_MODES = ['auto', 'excel', 'date', 'number', 'text', 'unix-s', 'unix-ms'];
   function validateConfig(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('配置必须是 JSON 对象。');
@@ -935,7 +973,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     defaults = next; DEFAULT_HEADER_RULE = Object.freeze({ ...next.regex.headerRule });
     AXIS_GROUPS.splice(0, AXIS_GROUPS.length, ...groups); RANGES.splice(0, RANGES.length, ...groups.filter(g => g.id !== 'auto')); PALETTE.splice(0, PALETTE.length, ...next.selection.palette);
   }
-  return { RANGES, AXIS_GROUPS, PALETTE, TIME_MODES, CONFIG_TYPES, get DEFAULT_HEADER_RULE() { return DEFAULT_HEADER_RULE; }, get defaultsReady() { return !!defaults; }, requireDefaults, getDefaults, configureDefaults, validateDefaults, validateHeaderRule, createHeaderFormatter, renameHeaders, validateProfile, splitConfig, migrateProfiles, numeric, rangeFor, keyOf, normalizeHeader, colorAt, parseTextTime, readSheet, axesFor, axisIdFor, axisRegionFor, axisRegionLabel, nearest, formatNumber, formatTime, validateConfig, validateAxisLimits, validateAxisRegions };
+  return { RANGES, AXIS_GROUPS, PALETTE, TIME_MODES, CONFIG_TYPES, get DEFAULT_HEADER_RULE() { return DEFAULT_HEADER_RULE; }, get defaultsReady() { return !!defaults; }, requireDefaults, getDefaults, configureDefaults, validateDefaults, validateHeaderRule, createHeaderFormatter, renameHeaders, validateProfile, splitConfig, migrateProfiles, numeric, rangeFor, keyOf, normalizeHeader, colorAt, parseTextTime, readSheet, axesFor, axisIdFor, axisRegionFor, axisRegionLabel, nearest, intervalStats, formatNumber, formatTime, validateConfig, validateAxisLimits, validateAxisRegions };
 });
 </script><script>/* Canvas time-series renderer, kept local with no remote dependencies. */
 (function () {
@@ -1271,6 +1309,8 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
   const activeKey = type => ({ axes: 'axisActive', regex: 'regexActive', selection: 'active' })[type];
   const dirtyKey = type => ({ axes: 'axisDirty', regex: 'regexDirty', selection: 'dirty' })[type];
   const hover = { following: false, labels: true, point: null };
+  const interval = { enabled: false, bounds: null, metrics: new Set(), drag: null, cache: null, pending: false };
+  const INTERVAL_METRICS = { max: '最大值', min: '最小值', mean: '平均值' };
   let hoverPending = false, hoverEpoch = 0, pointer = null;
   let toastTimer;
   function notify(message, error = false) {
@@ -1369,7 +1409,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     cancelHoverMove();
     if (name !== 'view') hideHover();
     if (focus) $('tab-' + name).focus();
-    if (name === 'view') requestAnimationFrame(() => { chart.resize(); refreshHover(); });
+    if (name === 'view') requestAnimationFrame(() => { chart.resize(); refreshHover(); refreshInterval(); });
   }
   function setSidebarCollapsed(collapsed) {
     $('series-sidebar').hidden = collapsed;
@@ -1378,7 +1418,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     button.setAttribute('aria-expanded', String(!collapsed));
     button.title = collapsed ? '展开序列与配置' : '收起序列与配置'; button.setAttribute('aria-label', button.title);
     cancelHoverMove();
-    requestAnimationFrame(() => { if (!$('view-panel').hidden) { chart.resize(); refreshHover(); } });
+    requestAnimationFrame(() => { if (!$('view-panel').hidden) { chart.resize(); refreshHover(); refreshInterval(); } });
   }
   function pasteStatus(message, error = false) {
     $('paste-status').textContent = message;
@@ -1609,6 +1649,129 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     state.axisRegions = regions; renderSeries(); renderChart(); renderConfigs(); $('axis-region-dialog').close();
     notify('坐标区域已应用；保存为坐标轴配置后可在下次加载时复用。');
   }
+  function intervalTime(x) {
+    const data = state.data;
+    if (data.kind === 'time') return C.formatTime(x);
+    if (data.kind === 'category') return data.rows[Math.round(x)]?.label ?? '—';
+    return C.formatNumber(x);
+  }
+  function resetInterval(clear = false) {
+    interval.bounds = interval.cache = interval.drag = null;
+    if (clear) { interval.enabled = false; interval.metrics.clear(); }
+  }
+  function initializeInterval() {
+    if (!interval.enabled || !state.data || interval.bounds) return;
+    const { left, right } = state.plot, width = chart.getWidth() - left - right;
+    interval.bounds = [.25, .75].map(ratio => {
+      const x = chart.convertFromPixel({ xAxisIndex: 0 }, left + width * ratio);
+      return state.data.rows[C.nearest(state.data.rows, x)].x;
+    }).sort((a, b) => a - b);
+  }
+  function renderIntervalResults() {
+    const metrics = Object.keys(INTERVAL_METRICS).filter(key => interval.metrics.has(key));
+    const visible = interval.enabled && !!state.data && !!interval.bounds && metrics.length > 0;
+    const panel = $('interval-results');
+    const changed = panel.hidden === visible; panel.hidden = !visible;
+    if (changed) requestAnimationFrame(() => { chart.resize(); refreshHover(); refreshInterval(); });
+    if (!visible) return;
+    const data = state.data, series = selectedSeries(), columns = series.map(s => data.series.indexOf(s));
+    const key = interval.bounds.join(':') + '|' + columns.join(':');
+    if (interval.cache?.data !== data || interval.cache?.key !== key) {
+      interval.cache = { data, key, stats: C.intervalStats(data.rows, columns, ...interval.bounds) };
+    }
+    $('interval-results-range').textContent = `A ${intervalTime(interval.bounds[0])} → B ${intervalTime(interval.bounds[1])}`;
+    const head = document.createElement('tr');
+    for (const title of ['序列', ...metrics.map(key => INTERVAL_METRICS[key])]) {
+      const th = document.createElement('th'); th.scope = 'col'; th.textContent = title; head.append(th);
+    }
+    $('interval-table-head').replaceChildren(head);
+    const body = document.createDocumentFragment();
+    series.forEach((s, index) => {
+      const row = document.createElement('tr'), name = document.createElement('th'), swatch = document.createElement('span');
+      name.scope = 'row'; name.title = s.label; swatch.className = 'swatch'; swatch.style.background = s.color;
+      name.append(swatch, document.createTextNode(s.label)); row.append(name);
+      const stat = interval.cache.stats[index];
+      for (const key of metrics) {
+        const cell = document.createElement('td'); cell.textContent = C.formatNumber(stat[key]);
+        cell.title = stat.count ? `${stat.count.toLocaleString('zh-CN')} 个有效采样点` : '区间内无有效数值'; row.append(cell);
+      }
+      body.append(row);
+    });
+    $('interval-table-body').replaceChildren(body); $('interval-empty').hidden = series.length > 0;
+  }
+  function refreshInterval() {
+    const enabled = interval.enabled && !!state.data;
+    $('interval-enabled').disabled = !state.data; $('interval-enabled').checked = interval.enabled;
+    for (const key of Object.keys(INTERVAL_METRICS)) {
+      const input = $('interval-' + key); input.disabled = !enabled; input.checked = interval.metrics.has(key);
+    }
+    $('interval-reset').disabled = !enabled;
+    for (const id of ['interval-start', 'interval-end', 'interval-band']) $(id).hidden = true;
+    if (!enabled) {
+      $('interval-summary').textContent = state.data ? '启用后拖动 A、B 竖线，勾选统计项查看结果' : '载入数据后可启用区间游标';
+      return;
+    }
+    initializeInterval();
+    const bounds = interval.bounds, grid = state.plot, width = chart.getWidth(), height = chart.getHeight() - grid.top - grid.bottom;
+    $('interval-summary').textContent = `A ${intervalTime(bounds[0])} → B ${intervalTime(bounds[1])}`;
+    const pixels = bounds.map(x => chart.convertToPixel({ xAxisIndex: 0 }, x));
+    ['interval-start', 'interval-end'].forEach((id, index) => {
+      const handle = $(id), x = pixels[index];
+      handle.hidden = $('view-panel').hidden || !Number.isFinite(x) || x < grid.left - .5 || x > width - grid.right + .5;
+      handle.style.left = `${x}px`; handle.style.top = `${grid.top}px`; handle.style.height = `${Math.max(0, height)}px`;
+      handle.setAttribute('aria-valuemin', index ? bounds[0] : state.data.domain[0]);
+      handle.setAttribute('aria-valuemax', index ? state.data.domain[1] : bounds[1]);
+      handle.setAttribute('aria-valuenow', bounds[index]); handle.setAttribute('aria-valuetext', intervalTime(bounds[index]));
+    });
+    const left = Math.max(grid.left, pixels[0]), right = Math.min(width - grid.right, pixels[1]);
+    const band = $('interval-band'); band.hidden = $('view-panel').hidden || !Number.isFinite(left + right) || right <= left;
+    band.style.left = `${left}px`; band.style.top = `${grid.top}px`; band.style.width = `${Math.max(0, right - left)}px`; band.style.height = `${Math.max(0, height)}px`;
+  }
+  function moveInterval(index, x) {
+    if (!interval.enabled || !state.data || !interval.bounds) return;
+    const snapped = state.data.rows[C.nearest(state.data.rows, x)].x;
+    interval.bounds[index] = index ? Math.max(interval.bounds[0], snapped) : Math.min(interval.bounds[1], snapped);
+    refreshInterval();
+    if (!interval.pending) {
+      interval.pending = true;
+      requestAnimationFrame(() => { interval.pending = false; renderIntervalResults(); });
+    }
+  }
+  function bindIntervalHandle(id, index) {
+    const button = $(id);
+    button.onpointerdown = event => {
+      if (event.button !== 0 || !interval.enabled) return;
+      event.preventDefault(); event.stopPropagation(); cancelHoverMove(); button.focus();
+      interval.drag = { index, pointerId: event.pointerId }; button.setPointerCapture?.(event.pointerId);
+    };
+    button.onpointermove = event => {
+      if (interval.drag?.index !== index || interval.drag.pointerId !== event.pointerId) return;
+      event.preventDefault(); event.stopPropagation();
+      moveInterval(index, chart.convertFromPixel({ xAxisIndex: 0 }, plotPointer(event).offsetX));
+    };
+    const release = event => {
+      if (interval.drag?.index !== index || interval.drag.pointerId !== event.pointerId) return;
+      interval.drag = null;
+      if (button.hasPointerCapture?.(event.pointerId)) button.releasePointerCapture(event.pointerId);
+    };
+    button.onpointerup = button.onpointercancel = button.onlostpointercapture = release;
+    button.onkeydown = event => {
+      if (!interval.enabled || !state.data || !interval.bounds) return;
+      const current = interval.bounds[index], domain = state.data.domain;
+      let next = current;
+      if (event.key === 'Home') next = index ? interval.bounds[0] : domain[0];
+      else if (event.key === 'End') next = index ? domain[1] : interval.bounds[1];
+      else if (['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp'].includes(event.key)) {
+        const forward = event.key === 'ArrowRight' || event.key === 'ArrowUp';
+        let closest = forward ? Infinity : -Infinity;
+        for (const row of state.data.rows) {
+          if (forward ? row.x > current && row.x < closest : row.x < current && row.x > closest) closest = row.x;
+        }
+        if (Number.isFinite(closest)) next = closest;
+      } else return;
+      event.preventDefault(); event.stopPropagation(); moveInterval(index, next);
+    };
+  }
   function renderChart() {
     cancelHoverMove();
     if (!state.data) {
@@ -1616,6 +1779,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
       state.axes = []; chart.clear(); $('axis-legend').replaceChildren(); $('axis-legend').hidden = true; $('axis-settings').disabled = true;
       $('chart-empty').hidden = false;
       $('chart-empty').textContent = '请上传 Excel、CSV、JSON、TXT、PMSD 文件，或在“粘贴数据”中载入数据';
+      refreshInterval(); renderIntervalResults();
       return;
     }
     const { data } = state, series = selectedSeries();
@@ -1659,7 +1823,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
       })
     }, { notMerge: true });
     state.plot = grid;
-    refreshHover();
+    refreshHover(); refreshInterval(); renderIntervalResults();
   }
   function updateSummary() {
     const d = state.data;
@@ -1681,7 +1845,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
   }
   function replaceData(workbook, sheet, filename, keepSelection = false, mode = keepSelection ? $('time-mode').value : state.axisActive?.timeMode || $('time-mode').value) {
     const data = C.readSheet(workbook, sheet, XLSX, mode, state.headerRule); // Parse before changing current state.
-    clearHover();
+    clearHover(); resetInterval();
     const oldSelection = state.selected;
     if (!keepSelection) { const axes = state.axisActive || C.getDefaults('axes'); state.axisLimits = C.validateAxisLimits(axes.axisLimits); state.axisRegions = C.validateAxisRegions(axes.axisRegions); state.axisAssignments = {}; state.dirty = false; state.axisDirty = !!state.axisActive && state.axisActive.timeMode !== mode; }
     state.workbook = workbook; state.data = data; state.filename = filename; state.zoom = [0, 100]; state.lastMode = mode;
@@ -1694,7 +1858,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
   }
   function clearData() {
     if (state.busy || configLocked()) return;
-    clearHover();
+    clearHover(); resetInterval(true);
     state.workbook = state.data = null;
     state.selected = new Set(); state.axes = []; state.axisLimits = {}; state.axisAssignments = {}; state.axisRegions = {}; state.zoom = [0, 100];
     state.filename = ''; state.dirty = state.axisDirty = false; state.lastMode = state.axisActive?.timeMode || (C.defaultsReady ? C.getDefaults('axes').timeMode : '');
@@ -1973,7 +2137,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
   // Delegate to the wrapper so shortcuts also work over the retained value card.
   $('plot-wrap').addEventListener('mousemove', event => {
     const position = plotPointer(event);
-    if (!hover.following || !insidePlot(position)) return;
+    if (interval.drag || !hover.following || !insidePlot(position)) return;
     pointer = position;
     if (!hoverPending) {
       hoverPending = true; const epoch = hoverEpoch;
@@ -1995,8 +2159,18 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     if (!event.ctrlKey || !insidePlot(plotPointer(event))) return;
     event.preventDefault(); hover.labels = !hover.labels; refreshHover(); updateHoverStatus();
   });
-  chart.on('datazoom', event => { const z = event.batch?.[0] || event; state.zoom = [z.start ?? state.zoom[0], z.end ?? state.zoom[1]]; cancelHoverMove(); refreshHover(); });
-  new ResizeObserver(() => { if (!$('view-panel').hidden) { chart.resize(); refreshHover(); } }).observe($('chart'));
+  chart.on('datazoom', event => { const z = event.batch?.[0] || event; state.zoom = [z.start ?? state.zoom[0], z.end ?? state.zoom[1]]; cancelHoverMove(); refreshHover(); refreshInterval(); });
+  new ResizeObserver(() => { if (!$('view-panel').hidden) { chart.resize(); refreshHover(); refreshInterval(); } }).observe($('chart'));
+  bindIntervalHandle('interval-start', 0); bindIntervalHandle('interval-end', 1);
+  $('interval-enabled').onchange = () => {
+    interval.enabled = $('interval-enabled').checked; interval.drag = null;
+    refreshInterval(); renderIntervalResults();
+  };
+  for (const key of Object.keys(INTERVAL_METRICS)) $('interval-' + key).onchange = () => {
+    $('interval-' + key).checked ? interval.metrics.add(key) : interval.metrics.delete(key);
+    renderIntervalResults();
+  };
+  $('interval-reset').onclick = () => { resetInterval(); refreshInterval(); renderIntervalResults(); };
   for (const name of ['view', 'paste']) {
     $('tab-' + name).onclick = () => activateTab(name);
     $('tab-' + name).onkeydown = event => {

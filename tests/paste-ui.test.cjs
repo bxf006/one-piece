@@ -106,6 +106,83 @@ async function saveCategory(app, type, name) {
   return app.savedConfigs().find(c => c.type === type && c.name === name);
 }
 
+function checkInterval(get, id, checked = true) {
+  get('interval-' + id).checked = checked; get('interval-' + id).onchange();
+}
+function intervalCells(get) {
+  return get('interval-table-body').children.map(row => row.children.slice(1).map(cell => cell.textContent));
+}
+function intervalKey(get, handle, key) {
+  get('interval-' + handle).onkeydown({ key, preventDefault() {}, stopPropagation() {} });
+}
+
+test('interval cursors show only checked statistics and use valid samples including both endpoints', async () => {
+  const { get, enter, chart } = await setup();
+  assert.equal(get('interval-enabled').disabled, true);
+  enter('时间\t温度\t压力\t空区间\n0\t100\t-100\t3\n1\t-2\t8\t\n2\t6\t\t\n3\t2\t0\t\n4\t999\t999\t5');
+  await get('paste-load').onclick(); get('select-all').onclick();
+  checkInterval(get, 'enabled');
+  assert.equal(get('interval-start').hidden, false); assert.equal(get('interval-end').hidden, false);
+  assert.equal(get('interval-start').getAttribute('aria-valuenow'), '1');
+  assert.equal(get('interval-end').getAttribute('aria-valuenow'), '3');
+  assert.equal(get('interval-results').hidden, true);
+  checkInterval(get, 'max'); checkInterval(get, 'min'); checkInterval(get, 'mean');
+  assert.equal(get('interval-results').hidden, false);
+  assert.deepEqual(intervalCells(get), [['6', '-2', '2'], ['8', '0', '4'], ['—', '—', '—']]);
+  assert.match(get('interval-table-body').children[0].children[3].title, /3 个有效采样点/);
+  checkInterval(get, 'min', false);
+  assert.deepEqual(intervalCells(get)[0], ['6', '2']);
+  const start = get('interval-start'), event = { button: 0, pointerId: 1, clientX: 100 + chart.convertToPixel({}, 0), clientY: 200, preventDefault() {}, stopPropagation() {} };
+  start.onpointerdown(event); start.onpointermove(event); start.onpointerup(event);
+  assert.deepEqual(intervalCells(get)[0], ['100', '26.5']);
+  assert.deepEqual([chart.option.dataZoom[0].start, chart.option.dataZoom[0].end], [0, 100]);
+  get('series-search').value = '温度'; get('select-none').onclick();
+  assert.equal(get('interval-table-body').children.length, 2);
+  checkInterval(get, 'enabled', false);
+  assert.equal(get('interval-results').hidden, true); assert.equal(start.hidden, true); assert.equal(get('interval-max').disabled, true);
+  checkInterval(get, 'enabled'); assert.equal(get('interval-results').hidden, false);
+  get('clear-data').onclick();
+  assert.equal(get('interval-enabled').checked, false); assert.equal(get('interval-mean').checked, false);
+  assert.equal(get('interval-results').hidden, true); assert.equal(get('interval-band').hidden, true);
+});
+
+test('interval bounds survive zoom and resize, reset to the visible range and reinitialize on replacement data', async () => {
+  const app = await setup(), { get, enter, chart } = app;
+  enter('时间\t数值\n0\t100\n1\t-2\n2\t6\n3\t2\n4\t999');
+  await get('paste-load').onclick(); get('select-all').onclick(); checkInterval(get, 'enabled'); checkInterval(get, 'max');
+  chart.dispatchAction({ type: 'dataZoom', start: 0, end: 20 }); app.resize();
+  assert.equal(get('interval-start').hidden, true); assert.equal(get('interval-end').hidden, true);
+  assert.deepEqual(intervalCells(get), [['6']]);
+  get('reset-zoom').onclick(); assert.equal(get('interval-start').hidden, false);
+  intervalKey(get, 'start', 'Home'); intervalKey(get, 'end', 'End');
+  assert.deepEqual(intervalCells(get), [['999']]);
+  chart.dispatchAction({ type: 'dataZoom', start: 25, end: 75 }); get('interval-reset').onclick();
+  assert.equal(get('interval-start').getAttribute('aria-valuenow'), '1');
+  assert.equal(get('interval-end').getAttribute('aria-valuenow'), '2');
+  intervalKey(get, 'start', 'ArrowRight');
+  assert.equal(get('interval-start').getAttribute('aria-valuenow'), '2');
+  assert.deepEqual(intervalCells(get), [['6']]);
+  enter('时间\t数值\n100\t10\n200\t20\n300\t30'); await get('paste-load').onclick(); get('select-all').onclick();
+  assert.equal(get('interval-enabled').checked, true);
+  assert.ok(+get('interval-start').getAttribute('aria-valuenow') >= 100);
+  assert.equal(get('interval-start').hidden, false);
+  assert.equal(get('interval-results').hidden, false);
+});
+
+test('interval sample statistics support category labels, repeated dates and empty curve selections', async () => {
+  const { get, enter } = await setup();
+  enter('时间\t温度\n甲\t-3\n乙\t0\n丙\t9'); get('paste-time-mode').value = 'text';
+  await get('paste-load').onclick(); checkInterval(get, 'enabled'); checkInterval(get, 'mean');
+  assert.equal(get('interval-empty').hidden, false);
+  get('select-all').onclick(); intervalKey(get, 'start', 'Home'); intervalKey(get, 'end', 'End');
+  assert.deepEqual(intervalCells(get), [['2']]); assert.match(get('interval-summary').textContent, /甲.*丙/);
+  enter('时间\t温度\n2026-12-09 08:00:00\t1\n2026-12-09 08:00:01\t3\n2026-12-09 08:00:01\t5\n2026-12-09 08:00:02\t7');
+  get('paste-time-mode').value = 'date'; await get('paste-load').onclick(); get('select-all').onclick();
+  intervalKey(get, 'start', 'Home'); intervalKey(get, 'end', 'Home'); intervalKey(get, 'end', 'ArrowRight');
+  assert.deepEqual(intervalCells(get), [['3']]);
+  assert.match(get('interval-results-range').textContent, /2026-12-09 08:00:00.*2026-12-09 08:00:01/);
+});
+
 function editHeaderRule(get, rule, apply = true) {
   get('config-tab-regex').onclick(); get('regex-settings').onclick();
   for (const [key, value] of Object.entries(rule)) {

@@ -15,6 +15,8 @@
   const activeKey = type => ({ axes: 'axisActive', regex: 'regexActive', selection: 'active' })[type];
   const dirtyKey = type => ({ axes: 'axisDirty', regex: 'regexDirty', selection: 'dirty' })[type];
   const hover = { following: false, labels: true, point: null };
+  const interval = { enabled: false, bounds: null, metrics: new Set(), drag: null, cache: null, pending: false };
+  const INTERVAL_METRICS = { max: '最大值', min: '最小值', mean: '平均值' };
   let hoverPending = false, hoverEpoch = 0, pointer = null;
   let toastTimer;
   function notify(message, error = false) {
@@ -113,7 +115,7 @@
     cancelHoverMove();
     if (name !== 'view') hideHover();
     if (focus) $('tab-' + name).focus();
-    if (name === 'view') requestAnimationFrame(() => { chart.resize(); refreshHover(); });
+    if (name === 'view') requestAnimationFrame(() => { chart.resize(); refreshHover(); refreshInterval(); });
   }
   function setSidebarCollapsed(collapsed) {
     $('series-sidebar').hidden = collapsed;
@@ -122,7 +124,7 @@
     button.setAttribute('aria-expanded', String(!collapsed));
     button.title = collapsed ? '展开序列与配置' : '收起序列与配置'; button.setAttribute('aria-label', button.title);
     cancelHoverMove();
-    requestAnimationFrame(() => { if (!$('view-panel').hidden) { chart.resize(); refreshHover(); } });
+    requestAnimationFrame(() => { if (!$('view-panel').hidden) { chart.resize(); refreshHover(); refreshInterval(); } });
   }
   function pasteStatus(message, error = false) {
     $('paste-status').textContent = message;
@@ -353,6 +355,129 @@
     state.axisRegions = regions; renderSeries(); renderChart(); renderConfigs(); $('axis-region-dialog').close();
     notify('坐标区域已应用；保存为坐标轴配置后可在下次加载时复用。');
   }
+  function intervalTime(x) {
+    const data = state.data;
+    if (data.kind === 'time') return C.formatTime(x);
+    if (data.kind === 'category') return data.rows[Math.round(x)]?.label ?? '—';
+    return C.formatNumber(x);
+  }
+  function resetInterval(clear = false) {
+    interval.bounds = interval.cache = interval.drag = null;
+    if (clear) { interval.enabled = false; interval.metrics.clear(); }
+  }
+  function initializeInterval() {
+    if (!interval.enabled || !state.data || interval.bounds) return;
+    const { left, right } = state.plot, width = chart.getWidth() - left - right;
+    interval.bounds = [.25, .75].map(ratio => {
+      const x = chart.convertFromPixel({ xAxisIndex: 0 }, left + width * ratio);
+      return state.data.rows[C.nearest(state.data.rows, x)].x;
+    }).sort((a, b) => a - b);
+  }
+  function renderIntervalResults() {
+    const metrics = Object.keys(INTERVAL_METRICS).filter(key => interval.metrics.has(key));
+    const visible = interval.enabled && !!state.data && !!interval.bounds && metrics.length > 0;
+    const panel = $('interval-results');
+    const changed = panel.hidden === visible; panel.hidden = !visible;
+    if (changed) requestAnimationFrame(() => { chart.resize(); refreshHover(); refreshInterval(); });
+    if (!visible) return;
+    const data = state.data, series = selectedSeries(), columns = series.map(s => data.series.indexOf(s));
+    const key = interval.bounds.join(':') + '|' + columns.join(':');
+    if (interval.cache?.data !== data || interval.cache?.key !== key) {
+      interval.cache = { data, key, stats: C.intervalStats(data.rows, columns, ...interval.bounds) };
+    }
+    $('interval-results-range').textContent = `A ${intervalTime(interval.bounds[0])} → B ${intervalTime(interval.bounds[1])}`;
+    const head = document.createElement('tr');
+    for (const title of ['序列', ...metrics.map(key => INTERVAL_METRICS[key])]) {
+      const th = document.createElement('th'); th.scope = 'col'; th.textContent = title; head.append(th);
+    }
+    $('interval-table-head').replaceChildren(head);
+    const body = document.createDocumentFragment();
+    series.forEach((s, index) => {
+      const row = document.createElement('tr'), name = document.createElement('th'), swatch = document.createElement('span');
+      name.scope = 'row'; name.title = s.label; swatch.className = 'swatch'; swatch.style.background = s.color;
+      name.append(swatch, document.createTextNode(s.label)); row.append(name);
+      const stat = interval.cache.stats[index];
+      for (const key of metrics) {
+        const cell = document.createElement('td'); cell.textContent = C.formatNumber(stat[key]);
+        cell.title = stat.count ? `${stat.count.toLocaleString('zh-CN')} 个有效采样点` : '区间内无有效数值'; row.append(cell);
+      }
+      body.append(row);
+    });
+    $('interval-table-body').replaceChildren(body); $('interval-empty').hidden = series.length > 0;
+  }
+  function refreshInterval() {
+    const enabled = interval.enabled && !!state.data;
+    $('interval-enabled').disabled = !state.data; $('interval-enabled').checked = interval.enabled;
+    for (const key of Object.keys(INTERVAL_METRICS)) {
+      const input = $('interval-' + key); input.disabled = !enabled; input.checked = interval.metrics.has(key);
+    }
+    $('interval-reset').disabled = !enabled;
+    for (const id of ['interval-start', 'interval-end', 'interval-band']) $(id).hidden = true;
+    if (!enabled) {
+      $('interval-summary').textContent = state.data ? '启用后拖动 A、B 竖线，勾选统计项查看结果' : '载入数据后可启用区间游标';
+      return;
+    }
+    initializeInterval();
+    const bounds = interval.bounds, grid = state.plot, width = chart.getWidth(), height = chart.getHeight() - grid.top - grid.bottom;
+    $('interval-summary').textContent = `A ${intervalTime(bounds[0])} → B ${intervalTime(bounds[1])}`;
+    const pixels = bounds.map(x => chart.convertToPixel({ xAxisIndex: 0 }, x));
+    ['interval-start', 'interval-end'].forEach((id, index) => {
+      const handle = $(id), x = pixels[index];
+      handle.hidden = $('view-panel').hidden || !Number.isFinite(x) || x < grid.left - .5 || x > width - grid.right + .5;
+      handle.style.left = `${x}px`; handle.style.top = `${grid.top}px`; handle.style.height = `${Math.max(0, height)}px`;
+      handle.setAttribute('aria-valuemin', index ? bounds[0] : state.data.domain[0]);
+      handle.setAttribute('aria-valuemax', index ? state.data.domain[1] : bounds[1]);
+      handle.setAttribute('aria-valuenow', bounds[index]); handle.setAttribute('aria-valuetext', intervalTime(bounds[index]));
+    });
+    const left = Math.max(grid.left, pixels[0]), right = Math.min(width - grid.right, pixels[1]);
+    const band = $('interval-band'); band.hidden = $('view-panel').hidden || !Number.isFinite(left + right) || right <= left;
+    band.style.left = `${left}px`; band.style.top = `${grid.top}px`; band.style.width = `${Math.max(0, right - left)}px`; band.style.height = `${Math.max(0, height)}px`;
+  }
+  function moveInterval(index, x) {
+    if (!interval.enabled || !state.data || !interval.bounds) return;
+    const snapped = state.data.rows[C.nearest(state.data.rows, x)].x;
+    interval.bounds[index] = index ? Math.max(interval.bounds[0], snapped) : Math.min(interval.bounds[1], snapped);
+    refreshInterval();
+    if (!interval.pending) {
+      interval.pending = true;
+      requestAnimationFrame(() => { interval.pending = false; renderIntervalResults(); });
+    }
+  }
+  function bindIntervalHandle(id, index) {
+    const button = $(id);
+    button.onpointerdown = event => {
+      if (event.button !== 0 || !interval.enabled) return;
+      event.preventDefault(); event.stopPropagation(); cancelHoverMove(); button.focus();
+      interval.drag = { index, pointerId: event.pointerId }; button.setPointerCapture?.(event.pointerId);
+    };
+    button.onpointermove = event => {
+      if (interval.drag?.index !== index || interval.drag.pointerId !== event.pointerId) return;
+      event.preventDefault(); event.stopPropagation();
+      moveInterval(index, chart.convertFromPixel({ xAxisIndex: 0 }, plotPointer(event).offsetX));
+    };
+    const release = event => {
+      if (interval.drag?.index !== index || interval.drag.pointerId !== event.pointerId) return;
+      interval.drag = null;
+      if (button.hasPointerCapture?.(event.pointerId)) button.releasePointerCapture(event.pointerId);
+    };
+    button.onpointerup = button.onpointercancel = button.onlostpointercapture = release;
+    button.onkeydown = event => {
+      if (!interval.enabled || !state.data || !interval.bounds) return;
+      const current = interval.bounds[index], domain = state.data.domain;
+      let next = current;
+      if (event.key === 'Home') next = index ? interval.bounds[0] : domain[0];
+      else if (event.key === 'End') next = index ? domain[1] : interval.bounds[1];
+      else if (['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp'].includes(event.key)) {
+        const forward = event.key === 'ArrowRight' || event.key === 'ArrowUp';
+        let closest = forward ? Infinity : -Infinity;
+        for (const row of state.data.rows) {
+          if (forward ? row.x > current && row.x < closest : row.x < current && row.x > closest) closest = row.x;
+        }
+        if (Number.isFinite(closest)) next = closest;
+      } else return;
+      event.preventDefault(); event.stopPropagation(); moveInterval(index, next);
+    };
+  }
   function renderChart() {
     cancelHoverMove();
     if (!state.data) {
@@ -360,6 +485,7 @@
       state.axes = []; chart.clear(); $('axis-legend').replaceChildren(); $('axis-legend').hidden = true; $('axis-settings').disabled = true;
       $('chart-empty').hidden = false;
       $('chart-empty').textContent = '请上传 Excel、CSV、JSON、TXT、PMSD 文件，或在“粘贴数据”中载入数据';
+      refreshInterval(); renderIntervalResults();
       return;
     }
     const { data } = state, series = selectedSeries();
@@ -403,7 +529,7 @@
       })
     }, { notMerge: true });
     state.plot = grid;
-    refreshHover();
+    refreshHover(); refreshInterval(); renderIntervalResults();
   }
   function updateSummary() {
     const d = state.data;
@@ -425,7 +551,7 @@
   }
   function replaceData(workbook, sheet, filename, keepSelection = false, mode = keepSelection ? $('time-mode').value : state.axisActive?.timeMode || $('time-mode').value) {
     const data = C.readSheet(workbook, sheet, XLSX, mode, state.headerRule); // Parse before changing current state.
-    clearHover();
+    clearHover(); resetInterval();
     const oldSelection = state.selected;
     if (!keepSelection) { const axes = state.axisActive || C.getDefaults('axes'); state.axisLimits = C.validateAxisLimits(axes.axisLimits); state.axisRegions = C.validateAxisRegions(axes.axisRegions); state.axisAssignments = {}; state.dirty = false; state.axisDirty = !!state.axisActive && state.axisActive.timeMode !== mode; }
     state.workbook = workbook; state.data = data; state.filename = filename; state.zoom = [0, 100]; state.lastMode = mode;
@@ -438,7 +564,7 @@
   }
   function clearData() {
     if (state.busy || configLocked()) return;
-    clearHover();
+    clearHover(); resetInterval(true);
     state.workbook = state.data = null;
     state.selected = new Set(); state.axes = []; state.axisLimits = {}; state.axisAssignments = {}; state.axisRegions = {}; state.zoom = [0, 100];
     state.filename = ''; state.dirty = state.axisDirty = false; state.lastMode = state.axisActive?.timeMode || (C.defaultsReady ? C.getDefaults('axes').timeMode : '');
@@ -717,7 +843,7 @@
   // Delegate to the wrapper so shortcuts also work over the retained value card.
   $('plot-wrap').addEventListener('mousemove', event => {
     const position = plotPointer(event);
-    if (!hover.following || !insidePlot(position)) return;
+    if (interval.drag || !hover.following || !insidePlot(position)) return;
     pointer = position;
     if (!hoverPending) {
       hoverPending = true; const epoch = hoverEpoch;
@@ -739,8 +865,18 @@
     if (!event.ctrlKey || !insidePlot(plotPointer(event))) return;
     event.preventDefault(); hover.labels = !hover.labels; refreshHover(); updateHoverStatus();
   });
-  chart.on('datazoom', event => { const z = event.batch?.[0] || event; state.zoom = [z.start ?? state.zoom[0], z.end ?? state.zoom[1]]; cancelHoverMove(); refreshHover(); });
-  new ResizeObserver(() => { if (!$('view-panel').hidden) { chart.resize(); refreshHover(); } }).observe($('chart'));
+  chart.on('datazoom', event => { const z = event.batch?.[0] || event; state.zoom = [z.start ?? state.zoom[0], z.end ?? state.zoom[1]]; cancelHoverMove(); refreshHover(); refreshInterval(); });
+  new ResizeObserver(() => { if (!$('view-panel').hidden) { chart.resize(); refreshHover(); refreshInterval(); } }).observe($('chart'));
+  bindIntervalHandle('interval-start', 0); bindIntervalHandle('interval-end', 1);
+  $('interval-enabled').onchange = () => {
+    interval.enabled = $('interval-enabled').checked; interval.drag = null;
+    refreshInterval(); renderIntervalResults();
+  };
+  for (const key of Object.keys(INTERVAL_METRICS)) $('interval-' + key).onchange = () => {
+    $('interval-' + key).checked ? interval.metrics.add(key) : interval.metrics.delete(key);
+    renderIntervalResults();
+  };
+  $('interval-reset').onclick = () => { resetInterval(); refreshInterval(); renderIntervalResults(); };
   for (const name of ['view', 'paste']) {
     $('tab-' + name).onclick = () => activateTab(name);
     $('tab-' + name).onkeydown = event => {

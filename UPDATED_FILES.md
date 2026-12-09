@@ -1,25 +1,19 @@
-# 2.2.2 更新文件清单
+# 2.3.0 更新文件清单
 
-基于用户提供的 2.2.1 完整项目，调整序列手动坐标轴分配的配置归属。
+基于 2.2.2 增加区间游标与最大值、最小值、平均值统计，按用户要求暂不增加差值。
 
 | 文件 | 变更 |
 | --- | --- |
-| src/core.js | seriesAxes 归入序列配置；分类校验、默认值及旧配置迁移 |
-| src/app.js | 序列配置保存和恢复全部手动分配；坐标轴配置应用不干扰序列归属；已修改状态和数量提示 |
-| src/config-store.js | IndexedDB 一次性迁移；旧云端与导入文件兼容；分类导出使用新归属 |
-| src/template.html | 分类改名为“序列”，更新手动分配提示和使用说明 |
-| configs/axes.json | 移除 defaults.seriesAxes |
-| configs/selection.json | 增加 defaults.seriesAxes，交付默认为空数组 |
-| configs/README.md | 更新字段归属与旧配置迁移说明 |
-| tests/config-types.test.cjs | 分类字段归属、旧配置拆分和冲突保留测试 |
-| tests/config-store.test.cjs | IndexedDB 持久迁移、旧云端默认值和分类导出测试 |
-| tests/paste-ui.test.cjs | 四种序列状态、未勾选分配、刷新恢复和轴配置独立性测试 |
-| package.json、package-lock.json | 版本更新为 2.2.2 |
-| README.md、RELEASE_NOTES.md、UPDATED_FILES.md | 使用方法、JSON 示例、迁移行为及验证结果 |
-| index.html | 从源码重新构建 |
-| curve-viewer.zip、curve-viewer-static.zip | 完整项目包与静态部署包重新生成并逐文件校验 |
-| 最终结果/ | 同步本版交付文件及 ZIP，保留无关历史内容 |
+| src/core.js | 增加含两端的逐列区间统计，兼容乱序/重复时间及缺失值，避免平均值求和溢出 |
+| src/app.js | 双游标拖动、触控、键盘调整；区间统计缓存、选择项同步；缩放/尺寸变化定位及重置 |
+| src/template.html | 区间开关、三个统计项、A/B 竖线和右侧结果表；更新使用说明 |
+| src/style.css | 双游标、选区底色、统计表和窄屏布局 |
+| tests/interval.test.cjs | 区间端点、重复/乱序、缺失、空区间及极大值统计测试 |
+| tests/paste-ui.test.cjs | 区间开关、指标选择、拖动、键盘、缩放、重置、文本/日期和数据切换回归 |
+| package.json、package-lock.json | 版本更新为 2.3.0，加入区间统计测试入口 |
+| README.md、RELEASE_NOTES.md、UPDATED_FILES.md | 操作方法、计算口径、验证及部署说明 |
+| index.html | 从源码重新生成 |
+| curve-viewer.zip、curve-viewer-static.zip | 重新生成并逐文件校验 |
+| 最终结果/ | 同步本版交付文件和 ZIP |
 
-146 项自动化测试通过。vendor、configs/regex.json、数据解析及绘图模块未修改。原始输入压缩包未改写。
-
-部署时更新页面及相应配置结构；已有云端配置请保留并迁移，不要用空配置列表覆盖。每条序列的手动归属只写入 selection.json，axes.json 不再包含 seriesAxes。
+152 项自动化测试全部通过，并完成 Chrome 实际拖动、键盘和统计显示验证。已有 configs 和 vendor 内容不变。网站更新时可只替换 index.html，保留原有个人配置。2.2.2 原 ZIP 保存在 .delivery-interval-20261209/before-2.2.2/。

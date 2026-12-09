@@ -218,6 +218,29 @@
     }
     return index;
   }
+  // Inclusive sample statistics; source order and duplicate timestamps are preserved.
+  function intervalStats(rows, columns, from, to) {
+    const lo = Math.min(from, to), hi = Math.max(from, to);
+    const result = columns.map(() => ({ count: 0, min: null, max: null, mean: null }));
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) return result;
+    for (const row of rows) {
+      if (!Number.isFinite(row.x) || row.x < lo || row.x > hi) continue;
+      columns.forEach((column, index) => {
+        const value = row.values[column];
+        if (!Number.isFinite(value)) return;
+        const stat = result[index];
+        stat.count++;
+        stat.min = stat.min === null ? value : Math.min(stat.min, value);
+        stat.max = stat.max === null ? value : Math.max(stat.max, value);
+        if (stat.count === 1) stat.mean = value;
+        else {
+          const delta = value - stat.mean;
+          stat.mean = Number.isFinite(delta) ? stat.mean + delta / stat.count : stat.mean * (1 - 1 / stat.count) + value / stat.count;
+        }
+      });
+    }
+    return result;
+  }
   const TIME_MODES = ['auto', 'excel', 'date', 'number', 'text', 'unix-s', 'unix-ms'];
   function validateConfig(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('配置必须是 JSON 对象。');
@@ -359,5 +382,5 @@
     defaults = next; DEFAULT_HEADER_RULE = Object.freeze({ ...next.regex.headerRule });
     AXIS_GROUPS.splice(0, AXIS_GROUPS.length, ...groups); RANGES.splice(0, RANGES.length, ...groups.filter(g => g.id !== 'auto')); PALETTE.splice(0, PALETTE.length, ...next.selection.palette);
   }
-  return { RANGES, AXIS_GROUPS, PALETTE, TIME_MODES, CONFIG_TYPES, get DEFAULT_HEADER_RULE() { return DEFAULT_HEADER_RULE; }, get defaultsReady() { return !!defaults; }, requireDefaults, getDefaults, configureDefaults, validateDefaults, validateHeaderRule, createHeaderFormatter, renameHeaders, validateProfile, splitConfig, migrateProfiles, numeric, rangeFor, keyOf, normalizeHeader, colorAt, parseTextTime, readSheet, axesFor, axisIdFor, axisRegionFor, axisRegionLabel, nearest, formatNumber, formatTime, validateConfig, validateAxisLimits, validateAxisRegions };
+  return { RANGES, AXIS_GROUPS, PALETTE, TIME_MODES, CONFIG_TYPES, get DEFAULT_HEADER_RULE() { return DEFAULT_HEADER_RULE; }, get defaultsReady() { return !!defaults; }, requireDefaults, getDefaults, configureDefaults, validateDefaults, validateHeaderRule, createHeaderFormatter, renameHeaders, validateProfile, splitConfig, migrateProfiles, numeric, rangeFor, keyOf, normalizeHeader, colorAt, parseTextTime, readSheet, axesFor, axisIdFor, axisRegionFor, axisRegionLabel, nearest, intervalStats, formatNumber, formatTime, validateConfig, validateAxisLimits, validateAxisRegions };
 });
