@@ -101,3 +101,16 @@ test('Ctrl-left does not pan the canvas; ordinary dragging and Ctrl-wheel zoom s
   chart.canvas.events.wheel({ ctrlKey: true, offsetX: 400, offsetY: 200, deltaY: -1, preventDefault() { prevented = true; } });
   assert.equal(prevented, true); assert.ok(chart.end - chart.start < span);
 });
+
+
+test('canvas places every axis according to its configured side instead of array order', () => {
+  const {calls,chart,option}=setupPlot();
+  chart.setOption({...option,series:[],yAxis:[
+    {...option.yAxis[0],name:'first R',position:'right',offset:0},
+    {...option.yAxis[0],name:'second R',position:'right',offset:69,nameGap:29},
+    {...option.yAxis[0],name:'third L',position:'left',offset:0}
+  ]});
+  const axisNames=calls.filter(call=>call.name==='fillText' && ['first R','second R','third L'].includes(call.args[0]));
+  assert.deepEqual(axisNames.map(call=>call.args.slice(0,3)),[['first R',770,35],['second R',839,21],['third L',60,35]]);
+  assert.equal(calls.filter(call=>call.name==='fillText'&&call.args[1]===779).length,6);
+});

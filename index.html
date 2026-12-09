@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="本地 Excel / CSV / JSON / TXT / PMSD 多序列曲线查看器，支持多坐标轴和 JSON 显示配置。">
-  <title>曲线查看 · 本地数据工作台</title>
+  <title>曲线分析工作台</title>
   <style>:root{font-family:Inter,"Segoe UI","Microsoft YaHei",sans-serif;color:#263247;background:#f4f6fa;font-size:14px;font-synthesis:none;--accent:#5465e8;--muted:#788498;--line:#e8ecf3;--radius:14px}*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid #dfe4ed;background:#fff;color:#43516a;border-radius:8px;min-height:36px;padding:8px 13px;transition:background .15s,border-color .15s}button:hover{background:#f4f6ff;border-color:#b9c2f8}button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #bdc5ff;outline-offset:2px}button.primary{background:var(--accent);border-color:var(--accent);color:white;box-shadow:0 3px 7px #5465e822}button.primary:hover{background:#4556d3}button.subtle{border-color:transparent;background:transparent}svg{width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.workspace{max-width:1920px;margin:auto;padding:24px 28px;display:grid;grid-template-columns:288px minmax(0,1fr);gap:22px}.sidebar{display:flex;flex-direction:column;gap:18px;min-width:0}.panel{background:white;border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 3px 12px #26324702}.panel-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:19px 18px 14px}.panel-heading h2{font-size:15px;margin:0;font-weight:650}.counter{font-size:12px;padding:3px 8px;border-radius:5px;color:var(--accent);background:#eef0ff;font-variant-numeric:tabular-nums}.search{margin:0 16px;position:relative}.search svg{position:absolute;left:10px;top:10px;width:16px;color:#98a1b1}.search input{width:100%;border:1px solid var(--line);border-radius:7px;padding:9px 10px 9px 33px;background:#fafbfd;color:#39475d;min-width:0}.list-tools{padding:9px 17px 7px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}.list-tools button{font-size:12px;padding:3px 2px;min-height:24px;border:0;background:none;color:#63708c}.list-tools span{display:flex;gap:12px}.series-list{max-height:390px;min-height:110px;overflow:auto;padding:0 8px 10px}.series-item{display:flex;align-items:flex-start;gap:9px;padding:11px 10px;border-radius:8px;cursor:pointer}.series-item:hover{background:#f6f7fb}.series-item:has(input:checked){background:#f8f9fe}.series-item+.series-item{margin-top:3px}.series-item input{accent-color:var(--accent);width:15px;height:15px;flex-shrink:0;margin:3px 1px 0 0}.series-content{min-width:0;flex:1}.series-name{display:flex;gap:8px;align-items:center;min-height:19px}.swatch{width:17px;height:3px;border-radius:4px;flex-shrink:0}.series-name strong{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.series-meta{font-size:12px;color:#8791a1;margin-top:5px;display:flex;justify-content:space-between;gap:5px;font-variant-numeric:tabular-nums}.series-meta .range{font-size:11px;background:#f0f3f8;padding:1px 5px;border-radius:4px;color:#7a8698}.config-body{padding:0 16px 16px}.config-field{display:flex;gap:6px}.config-field input{width:100%;min-width:0;border:1px solid var(--line);border-radius:7px;padding:9px 10px}.config-field button{width:38px;flex-shrink:0;padding:7px}.config-list{display:flex;flex-direction:column;gap:6px;margin:12px 0;max-height:190px;overflow:auto}.config-row{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:7px;padding:2px}.config-row.active{border-color:#b7c0ff;background:#f5f6ff}.config-choice{display:flex;flex:1;min-width:0;justify-content:flex-start;border:0;background:transparent;padding:7px;font-size:13px}.config-choice span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.config-choice small{font-size:11px;color:var(--muted);margin-left:auto;flex-shrink:0}.config-row .remove-config{padding:4px;min-height:26px;border:0;background:transparent;color:#9ba4b3;font-size:18px}.config-actions{display:flex;gap:8px}.config-actions button{flex:1;font-size:12px;padding:7px 6px;gap:5px}.config-actions svg{width:15px;height:15px}.empty-list{font-size:12px;line-height:1.8;color:#8c96a6;padding:10px 3px;margin:0}.sidebar-note{font-size:12px;line-height:1.8;color:#8c96a6;margin:0 5px}.main{min-width:0}.intro{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:1px 0 18px}.eyebrow{font-size:11px;letter-spacing:1.5px;color:#8c96a8;margin-bottom:7px}.intro h2{font-size:24px;font-weight:600;margin:0;letter-spacing:.5px}.intro p{margin:7px 0 0;color:var(--muted);font-size:13px}.demo-tag{color:#8a78b2;background:#f0edf8;border:1px solid #e5dff1;border-radius:6px;font-size:12px;white-space:nowrap;padding:6px 9px}.summary{display:grid;grid-template-columns:1.45fr 1fr 1fr 1fr;gap:13px;margin-bottom:18px}.stat{background:white;border:1px solid var(--line);border-radius:11px;padding:15px 17px;min-width:0}.stat-label{font-size:12px;color:#8b94a5;display:flex;align-items:center;gap:7px;margin-bottom:9px}.stat-label svg{width:14px;height:14px}.stat-value{font-size:22px;font-weight:600;line-height:1.2;letter-spacing:.3px;font-variant-numeric:tabular-nums}.stat-value.file{font-size:15px;line-height:27px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.stat-value small{font-size:12px;font-weight:400;color:#99a2b1;margin-left:6px}.chart-panel{overflow:hidden}.chart-toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:20px 22px 10px}.chart-title h3{margin:0;font-size:16px;font-weight:600}.chart-title p{margin:6px 0 0;color:#919aaa;font-size:12px}.chart-controls{display:flex;align-items:center;gap:8px}.chart-controls button{padding:6px 9px;min-height:31px;font-size:12px}.chart-controls select{max-width:150px}.select-control{appearance:none;border:1px solid var(--line);border-radius:7px;min-height:32px;padding:6px 27px 6px 9px;color:#647087;font-size:12px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23788498' stroke-width='1.4'/%3E%3C/svg%3E") right 7px center/12px no-repeat}.axis-legend{padding:8px 22px 2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:40px}.axis-legend .axis-caption{font-size:12px;color:#949dad;margin-right:4px}.axis-tag{display:inline-flex;align-items:center;gap:6px;font-size:11px;padding:4px 8px;border-radius:5px;border:1px solid #e9ecf4;background:#fafbfe;color:#7d899e}.axis-tag i{width:6px;height:6px;border-radius:50%}.chart-scroll{overflow:auto}.plot-wrap{position:relative;min-width:620px}.chart{width:100%;height:490px}.chart-empty{position:absolute;inset:45% 0 auto;text-align:center;color:#94a0b4;font-size:14px;pointer-events:none}.cursor-line{position:absolute;pointer-events:none;border-left:1px dashed #73809a;z-index:2}.cursor-label{position:absolute;pointer-events:none;z-index:3;padding:5px 8px;border-radius:5px;background:#69758b;color:white;font:11px "Segoe UI",sans-serif;white-space:nowrap;transform:translateX(-50%)}.hover-card{position:absolute;pointer-events:none;z-index:5;min-width:210px;max-width:320px;background:rgba(255,255,255,.88);backdrop-filter:blur(9px);border:1px solid rgba(214,220,234,.9);box-shadow:0 8px 28px #27355120;border-radius:10px;padding:13px 15px}.hover-time{font-size:12px;font-weight:600;color:#4d5b73;padding-bottom:9px;border-bottom:1px solid #e7ebf4;margin-bottom:7px;white-space:nowrap}.hover-row{display:flex;align-items:center;gap:8px;font-size:12px;padding:4px 0}.hover-row .hover-name{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hover-row strong{font-weight:600;font-variant-numeric:tabular-nums;margin-left:auto;padding-left:16px}.chart-footer{padding:12px 21px;display:flex;justify-content:space-between;gap:15px;border-top:1px solid var(--line);color:#8b96a8;font-size:12px}.footer-hint{display:flex;align-items:center;gap:7px}.footer-hint svg{width:14px;height:14px}.detail-bar{margin-top:15px;display:flex;gap:14px;justify-content:space-between;align-items:flex-start;color:#929cad;font-size:12px;line-height:1.7}.detail-bar button{padding:0;min-height:20px;white-space:nowrap;color:#7a86a0;font-size:12px}.notice{margin-top:12px;padding:10px 14px;border:1px solid #ece1c6;background:#fffaf0;border-radius:8px;font-size:12px;line-height:1.7;color:#a07c36}.toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);padding:12px 20px;background:#293650;color:#fff;border-radius:9px;box-shadow:0 8px 25px #26324725;font-size:14px;z-index:100;max-width:min(650px,90vw);line-height:1.6}.toast.error{background:#a74754}.drop-overlay{position:fixed;inset:14px;z-index:50;border:2px dashed var(--accent);border-radius:18px;background:#f1f3fff2;display:grid;place-content:center;text-align:center;color:var(--accent);font-size:22px;pointer-events:none}.drop-overlay small{font-size:14px;margin-top:12px}dialog{max-width:660px;width:calc(100% - 32px);padding:28px;border:1px solid var(--line);border-radius:15px;box-shadow:0 20px 80px #19223730;color:#46536a}dialog::backdrop{background:#25314a55}dialog h2{font-size:20px;margin:0 0 18px}dialog p,dialog li{font-size:14px;line-height:1.9}dialog table{border-collapse:collapse;width:100%;font-size:13px}dialog th,dialog td{border:1px solid var(--line);padding:9px;text-align:left}dialog .dialog-actions{display:flex;justify-content:space-between;gap:10px;margin-top:20px}.loading{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#f5f7fb99;backdrop-filter:blur(2px)}.loading span{padding:22px 30px;background:white;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 35px #26324715}.loading span::before{content:'';display:inline-block;width:14px;height:14px;border:2px solid #dfe4fc;border-top-color:var(--accent);border-radius:50%;margin-right:12px;vertical-align:-2px;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}[hidden]{display:none!important}body.dragging{overflow:hidden}input[type=checkbox]{cursor:pointer}a{color:var(--accent)}
 .hover-card{pointer-events:auto;overflow-y:auto;overscroll-behavior:contain}.zoom-controls{position:absolute;bottom:10px;display:flex;gap:22px;font-size:11px;color:#929caf;align-items:center;height:17px}.zoom-controls label{display:flex;gap:7px;align-items:center;flex:1;min-width:0;white-space:nowrap}.zoom-controls input{width:100%;min-width:0;height:3px;accent-color:var(--accent);cursor:pointer}.chart canvas{display:block;cursor:crosshair}
 @media(min-width:1600px){.chart{height:560px}.series-list{max-height:460px}.workspace{grid-template-columns:310px minmax(0,1fr)}}
@@ -70,7 +70,7 @@ button.axis-tag:hover{border-color:#b9c2f8;background:#eef0ff}
 @media(max-width:480px){#axis-region-dialog{padding:18px}}
 #series-axis-dialog{width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow:auto}
 #series-axis-help{font-size:13px;color:var(--muted)}#series-axis-search{width:100%;height:34px;padding:6px 10px;border:1px solid var(--line);border-radius:7px;margin-bottom:8px}
-#series-axis-list{max-height:50vh;overflow:auto}.series-axis-row{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:12px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line)}
+#series-axis-list{max-height:50vh;overflow:auto}.series-axis-row{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:12px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line)}
 .series-axis-row>span{min-width:0}.series-axis-row strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500}.series-axis-row small{display:block;font-size:11px;color:var(--muted);margin-top:4px}.series-axis-row select{width:100%;min-width:0}
 @media(max-width:480px){#series-axis-dialog{padding:18px}.series-axis-row{grid-template-columns:minmax(0,1fr);gap:6px}}
 .axis-dialog-actions{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:22px}.axis-dialog-actions>div{display:flex;gap:8px}
@@ -93,6 +93,7 @@ button.axis-tag:hover{border-color:#b9c2f8;background:#eef0ff}
 .workspace-tabs button{flex:0 0 auto;height:36px;min-height:36px;padding:6px 12px;font-size:13px}
 .floating-actions{top:3px;right:6px;padding:3px;border-radius:9px}
 .floating-actions button{height:30px;min-height:30px;padding:4px 8px;font-size:12px}
+.floating-actions{max-width:calc(100vw - 192px)}.floating-actions button{flex-shrink:0}.current-file{display:block;flex:1 1 auto;min-width:0;max-width:min(40vw,480px);padding:0 9px;font-size:12px;color:#59667e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .workspace{width:100%;max-width:none;margin:0;padding:6px;gap:6px;display:grid;grid-template-columns:200px minmax(0,1fr);height:calc(100vh - 44px);height:calc(100dvh - 44px);min-height:360px}
 .workspace.sidebar-collapsed{grid-template-columns:minmax(0,1fr)}
 .sidebar{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden;order:0}
@@ -121,6 +122,10 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
 @media(max-width:600px){.workspace-tabs{padding-right:88px}.workspace-tabs button{padding:6px 8px}.floating-actions button{width:30px;padding:0}.workspace{padding:4px;gap:4px}.chart-controls{gap:3px}.chart-controls button{padding:4px 6px}.chart-controls select{max-width:120px}#hover-status{line-height:18px}}
 
 .average-decimals-field{margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:6px;background:#fafbfe;font-size:12px}.average-decimals-field>label{display:block;margin-bottom:6px}.average-decimals-field>div{display:flex;gap:6px}.average-decimals-field input{width:100%;min-width:0;height:30px;border:1px solid #dfe4ed;border-radius:5px;padding:4px 6px}.average-decimals-field button{min-height:30px;padding:4px 7px;font-size:11px;white-space:nowrap;flex-shrink:0}.average-decimals-field small{display:block;font-size:10px;color:var(--muted);margin-top:5px}.average-decimals-field p{font-size:11px;color:#ad3d4b;margin:5px 0 0}.average-decimals-field p:empty{display:none}.average-decimals-field input[aria-invalid="true"]{border-color:#ad3d4b}
+
+.interval-results-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}#interval-copy{font-weight:600;color:var(--accent)}
+
+.cursor-horizontal{position:absolute;pointer-events:none;border-top:1px dashed #73809a;z-index:2}
 </style>
 </head>
 <body>
@@ -137,6 +142,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     <symbol id="icon-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></symbol>
   </defs></svg>
   <div class="floating-actions" role="group" aria-label="数据操作">
+    <span id="current-file" class="current-file" aria-label="当前数据文件" hidden></span>
     <button id="help-top" class="subtle" aria-label="使用说明" title="使用说明"><svg class="help-icon" aria-hidden="true"><use href="#icon-help"/></svg><span class="action-label">使用说明</span></button>
     <button id="upload-button" class="primary" aria-label="上传数据" title="上传 Excel、CSV、JSON、TXT、PMSD 数据"><svg aria-hidden="true"><use href="#icon-upload"/></svg><span class="action-label">上传数据</span></button>
   </div>
@@ -159,7 +165,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
       </div></details>
     </aside>
     <main class="main">
-      <section class="panel chart-panel"><div class="chart-toolbar"><button id="toggle-sidebar" aria-controls="series-sidebar" aria-expanded="true" aria-label="收起序列与配置" title="收起序列与配置"><svg aria-hidden="true"><use href="#icon-sidebar"/></svg></button><span id="chart-subtitle" class="visually-hidden">等待上传或粘贴数据</span><div class="chart-controls"><select id="sheet-select" class="select-control" aria-label="工作表"></select><select id="time-mode" class="select-control" aria-label="时间格式"><option value="auto">时间格式：自动</option><option value="excel">Excel 日期数值</option><option value="date">日期 / 时分秒</option><option value="number">数值时间</option><option value="unix-s">Unix 时间戳（秒）</option><option value="unix-ms">Unix 时间戳（毫秒）</option><option value="text">文本 / 原始顺序</option></select><button id="series-axis-settings" title="为每条曲线指定坐标组">曲线坐标</button><button id="axis-settings" title="调整纵坐标轴上下限">坐标范围</button><button id="reset-zoom"><svg><use href="#icon-reset"/></svg>重置视图</button><button id="clear-data" title="清空当前数据、粘贴内容和曲线标记">清空数据</button></div><span id="hover-status" role="status" title="Ctrl + 左键切换跟随；Ctrl + 右键切换标签；Ctrl + 滚轮缩放">跟随：关 · 标签：开</span></div><div class="interval-toolbar" role="group" aria-label="区间游标与统计"><label class="interval-toggle"><input id="interval-enabled" type="checkbox" disabled>区间游标</label><div class="interval-metrics" role="group" aria-label="区间统计项"><label><input id="interval-max" type="checkbox" disabled>最大值</label><label><input id="interval-min" type="checkbox" disabled>最小值</label><label><input id="interval-mean" type="checkbox" disabled>平均值</label></div><button id="interval-reset" type="button" title="在当前可见范围重新放置区间游标" disabled>重置区间</button><span id="interval-duration" class="interval-duration" hidden></span><span id="interval-summary" class="interval-summary" title="拖动 A、B 竖线调整区间；游标吸附实际采样点。统计包含两端，忽略缺失值，平均值为有效采样的算术平均。">载入数据后可启用区间游标</span></div><div id="axis-legend" class="axis-legend"></div><div id="chart-body" class="chart-body"><div class="chart-scroll"><div id="plot-wrap" class="plot-wrap"><div id="chart" class="chart" role="img" aria-label="多坐标轴时间序列曲线图" aria-describedby="chart-subtitle time-summary"></div><div id="chart-empty" class="chart-empty" hidden>勾选左侧序列，开始查看曲线</div><div id="interval-band" class="interval-band" hidden></div><button id="interval-start" class="interval-cursor interval-start" type="button" role="slider" aria-label="区间游标 A" aria-orientation="horizontal" aria-describedby="interval-summary" title="拖动游标 A；方向键逐点移动，Home / End 移至边界" hidden><span>A</span></button><button id="interval-end" class="interval-cursor interval-end" type="button" role="slider" aria-label="区间游标 B" aria-orientation="horizontal" aria-describedby="interval-summary" title="拖动游标 B；方向键逐点移动，Home / End 移至边界" hidden><span>B</span></button><div id="cursor-line" class="cursor-line" hidden></div><div id="cursor-label" class="cursor-label" hidden></div><div id="hover-card" class="hover-card" hidden></div></div></div><aside id="interval-results" class="interval-results" aria-label="区间统计结果" hidden><div id="interval-panel-resizer" class="interval-panel-resizer" role="separator" tabindex="0" aria-orientation="vertical" aria-label="调整统计面板宽度" title="拖动调整统计面板宽度；左右方向键微调"></div><div class="interval-results-heading"><strong>游标与区间统计</strong><button id="interval-panel-toggle" type="button" aria-label="收起区间统计" aria-expanded="true" aria-controls="interval-results-content" title="收起区间统计">收起</button></div><div id="interval-results-content" class="interval-results-content"><p id="interval-results-range" class="interval-results-range"></p><div class="interval-table-scroll"><table id="interval-table"><colgroup id="interval-table-columns"></colgroup><thead id="interval-table-head"></thead><tbody id="interval-table-body"></tbody></table><p id="interval-empty" class="empty-list" hidden>勾选左侧序列后显示游标数值与统计</p></div><p class="interval-note">包含两端采样点 · 跳过缺失值<br>平均值 = 有效采样的算术平均</p></div></aside></div></section>
+      <section class="panel chart-panel"><div class="chart-toolbar"><button id="toggle-sidebar" aria-controls="series-sidebar" aria-expanded="true" aria-label="收起序列与配置" title="收起序列与配置"><svg aria-hidden="true"><use href="#icon-sidebar"/></svg></button><span id="chart-subtitle" class="visually-hidden">等待上传或粘贴数据</span><div class="chart-controls"><select id="sheet-select" class="select-control" aria-label="工作表"></select><select id="time-mode" class="select-control" aria-label="时间格式"><option value="auto">时间格式：自动</option><option value="excel">Excel 日期数值</option><option value="date">日期 / 时分秒</option><option value="number">数值时间</option><option value="unix-s">Unix 时间戳（秒）</option><option value="unix-ms">Unix 时间戳（毫秒）</option><option value="text">文本 / 原始顺序</option></select><button id="series-axis-settings" title="为每条曲线指定坐标组">曲线坐标</button><button id="axis-settings" title="调整纵坐标轴上下限">坐标范围</button><button id="reset-zoom"><svg><use href="#icon-reset"/></svg>重置视图</button><button id="clear-data" title="清空当前数据、粘贴内容和曲线标记">清空数据</button></div><span id="hover-status" role="status" title="Ctrl + 左键切换跟随；Ctrl + 中键切换十字线（保留竖线）；Ctrl + 右键切换标签；Ctrl + 滚轮缩放">跟随：开 · 十字线：开 · 标签：开</span></div><div class="interval-toolbar" role="group" aria-label="区间游标与统计"><label class="interval-toggle"><input id="interval-enabled" type="checkbox" disabled>区间游标</label><div class="interval-metrics" role="group" aria-label="区间统计项"><label><input id="interval-max" type="checkbox" disabled>最大值</label><label><input id="interval-min" type="checkbox" disabled>最小值</label><label><input id="interval-mean" type="checkbox" disabled>平均值</label></div><button id="interval-reset" type="button" title="在当前可见范围重新放置区间游标" disabled>重置区间</button><span id="interval-duration" class="interval-duration" hidden></span><span id="interval-summary" class="interval-summary" title="拖动 A、B 竖线调整区间；游标吸附实际采样点。统计包含两端，忽略缺失值，平均值为有效采样的算术平均。">载入数据后可启用区间游标</span></div><div id="axis-legend" class="axis-legend"></div><div id="chart-body" class="chart-body"><div class="chart-scroll"><div id="plot-wrap" class="plot-wrap"><div id="chart" class="chart" role="img" aria-label="多坐标轴时间序列曲线图" aria-describedby="chart-subtitle time-summary"></div><div id="chart-empty" class="chart-empty" hidden>勾选左侧序列，开始查看曲线</div><div id="interval-band" class="interval-band" hidden></div><button id="interval-start" class="interval-cursor interval-start" type="button" role="slider" aria-label="区间游标 A" aria-orientation="horizontal" aria-describedby="interval-summary" title="拖动游标 A；方向键逐点移动，Home / End 移至边界" hidden><span>A</span></button><button id="interval-end" class="interval-cursor interval-end" type="button" role="slider" aria-label="区间游标 B" aria-orientation="horizontal" aria-describedby="interval-summary" title="拖动游标 B；方向键逐点移动，Home / End 移至边界" hidden><span>B</span></button><div id="cursor-line" class="cursor-line" hidden></div><div id="cursor-horizontal" class="cursor-horizontal" aria-hidden="true" hidden></div><div id="cursor-label" class="cursor-label" hidden></div><div id="hover-card" class="hover-card" hidden></div></div></div><aside id="interval-results" class="interval-results" aria-label="区间统计结果" hidden><div id="interval-panel-resizer" class="interval-panel-resizer" role="separator" tabindex="0" aria-orientation="vertical" aria-label="调整统计面板宽度" title="拖动调整统计面板宽度；左右方向键微调"></div><div class="interval-results-heading"><strong>游标与区间统计</strong><div class="interval-results-actions"><button id="interval-copy" type="button" disabled aria-label="复制区间统计表" title="复制表头、时间行和全部序列数据，可直接粘贴到 Excel">COPY</button><button id="interval-panel-toggle" type="button" aria-label="收起区间统计" aria-expanded="true" aria-controls="interval-results-content" title="收起区间统计">收起</button></div></div><div id="interval-results-content" class="interval-results-content"><p id="interval-results-range" class="interval-results-range"></p><div class="interval-table-scroll"><table id="interval-table"><colgroup id="interval-table-columns"></colgroup><thead id="interval-table-head"></thead><tbody id="interval-table-body"></tbody></table><p id="interval-empty" class="empty-list" hidden>勾选左侧序列后显示游标数值与统计</p></div><p class="interval-note">包含两端采样点 · 跳过缺失值<br>平均值 = 有效采样的算术平均</p></div></aside></div></section>
       <span id="time-summary" class="visually-hidden">—</span><div class="notice" id="data-notice" role="status" hidden></div>
     </main>
   </div>
@@ -189,7 +195,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
   <dialog id="axis-region-dialog" aria-labelledby="axis-region-title" aria-describedby="axis-region-help">
     <form id="axis-region-form" novalidate>
       <h2 id="axis-region-title">坐标区域</h2>
-      <p id="axis-region-help">从绘图区顶部向下计算，0% 为顶部、100% 为底部。每组起始比例须小于终止比例，各组可以重叠。点击“应用”生效，再保存基础配置以便复用。</p>
+      <p id="axis-region-help">从绘图区顶部向下计算，0% 为顶部、100% 为底部。八个组均可调整区域，L 为左轴、R 为右轴。每组起始比例须小于终止比例，各组可以重叠。点击“应用”生效，再保存基础配置以便复用。</p>
       <div id="axis-region-fields"></div>
       <p id="axis-region-error" class="axis-error" role="alert"></p>
       <div class="axis-dialog-actions"><button id="axis-region-reset-all" type="button" class="subtle">全部恢复默认</button><div><button id="axis-region-cancel" type="button">取消</button><button type="submit" class="primary">应用</button></div></div>
@@ -198,7 +204,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
   <dialog id="series-axis-dialog" aria-labelledby="series-axis-title" aria-describedby="series-axis-help">
     <form id="series-axis-form">
       <h2 id="series-axis-title">曲线坐标系</h2>
-      <p id="series-axis-help">为每条曲线选择坐标组；自动匹配按数据范围分组。分配不会改变勾选状态，点击“应用”生效；在“序列”分类中保存，包括未勾选但已手动分配的曲线。</p>
+      <p id="series-axis-help">为每条曲线选择坐标组，L 表示左侧，R 表示右侧。自动匹配使用四个数值范围组，超范围使用全高 R 自动组；中部 L、底部 R、全高 L 自动组仅供手动选择。分配不会改变勾选状态，点击“应用”生效；在“序列”分类中保存，包括未勾选但已手动分配的曲线。</p>
       <input id="series-axis-search" type="search" placeholder="搜索曲线名称" aria-label="搜索待分配的曲线">
       <div id="series-axis-list"></div>
       <div class="axis-dialog-actions"><button id="series-axis-reset" type="button" class="subtle">全部自动匹配</button><div><button id="series-axis-cancel" type="button">取消</button><button type="submit" class="primary">应用</button></div></div>
@@ -215,7 +221,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
   </dialog>
   <input id="data-input" type="file" accept=".xlsx,.xls,.xlsm,.xlsb,.xltx,.xltm,.xlt,.xlw,.xml,.csv,.json,.txt,.pmsd" hidden><input id="config-input" type="file" accept=".json,application/json" multiple hidden>
   <div class="drop-overlay" id="drop-overlay" hidden>松开以导入文件<small>支持 Excel、CSV、JSON、TXT、PMSD 数据文件或 JSON 显示配置</small></div><div id="loading" class="loading" hidden><span>正在处理…</span></div><div id="toast" class="toast" role="status" hidden></div>
-  <dialog id="help-dialog"><h2>使用说明</h2><p>上传 Excel、CSV、JSON、TXT、PMSD 文件，或在“粘贴数据”中粘贴 Excel 表格。第一行为列名，第一列为时间，其余列为数值。上传的数据在浏览器内处理。保持 index.html、vendor、configs 同级，并通过 HTTP/HTTPS 网站访问。</p><p>配置分为“基础配置”和“序列”。基础配置统一保存时间格式、纵轴上下限、坐标区域、标题正则及平均值小数位数。序列配置保存勾选、颜色和全部手动坐标分配，包括未勾选但已分配的序列。两类分别记住最后选择和来源，可以使用同名配置。</p><p>展开“分类配置”并选择“基础配置”，可编辑标题正则、坐标区域和平均值小数位数；纵轴范围在“坐标范围”中调整。平均值小数位数默认为 configs/base.json 中的 averageDecimals，交付值为 3，支持 0～12 位整数。修改后立即更新平均值显示，命名保存后可复用。A/B 数值和最大、最小值继续使用原有数值显示方式，时间统计留空。</p><p>基础配置的修改会统一标记为“已修改”。切换基础配置同时应用标题正则、坐标轴及精度；切换序列配置只恢复勾选、颜色和曲线坐标分配。可以先选择配置再加载数据。没有序列配置时按 selection.json 的默认勾选项加载；交付默认为空。</p><p>本地“保存”写入 IndexedDB，同类同名更新；“导入到本地”加入配置列表，点击后应用；“导出”将当前类型的 defaults 和全部本地 configs 写入 base.json 或 selection.json，可手动替换网站中的同名文件。云端列表只读，网页不会自动上传或改写文件。配置不包含数据文件。</p><p>启动、刷新或点击云端“刷新”会读取 ./configs/base.json 和 ./configs/selection.json，默认值来自这两份 JSON。基础配置与序列配置为本版结构，不读取或迁移旧版配置。更换浏览器、地址或清理站点数据会影响本地配置，可用导出文件备份。</p><p>标题正则从原始列名处理，替换支持 $1、$2 等捕获分组，可预览、停用、取消或恢复文件默认规则。未匹配或结果为空时保留原名，无效正则不会应用。手动分配坐标组不会改变曲线勾选状态，所有手动分配随序列配置保存。</p><p>“坐标区域”从绘图区顶部向下按 0～100% 设置每组起始与终止比例，支持重叠、小数和恢复默认；“坐标范围”可设置上下限。默认分组范围、颜色及自动拓宽规则来自 base.json。曲线保留数据原始顺序，重复时间和时间回退不会被排序。</p><p>勾选“区间游标”显示 A、B 两条可自由交叉的竖线，A/B 身份和数值列不随左右位置互换，统计按两条线之间的范围计算。同一结果表显示各条已选序列在 A/B 处的实际数值，以及勾选的最大值、最小值、平均值。时间单独一行，日期和时刻分两行显示，最值和平均值单元格留空，统计数值居中。统计包含两端，逐列忽略缺失值，平均值为有效采样的算术平均。游标处缺失值显示“—”，重复时间使用原始顺序第一行。</p><p>图上方显示 A–B 时长，按时:分:秒显示，含毫秒时保留三位，超过 24 小时不回绕；普通数值时间按秒换算，文本顺序不计算时长。可拖动竖线，或聚焦后用方向键、Home/End 移动；缩放和平移保留区间，“重置区间”在当前视野重新放置，统计面板可收起/展开，桌面可拖动左侧分隔线调整面板宽度，表头右边界可拖动调整每列宽度；宽度在当前页面中保留，窄屏结果显示在图下方。</p><p>Ctrl + 左键切换单点游标跟随，Ctrl + 右键切换标签和数值框；Ctrl + 滚轮或底部滑块缩放，普通拖动平移。侧栏按钮可收起序列和配置。点击“清空数据”清除数据、粘贴内容、预览和游标，保留已保存的基础与序列配置及其最后选择。</p><p>Excel 支持工作簿、模板、二进制表及 Excel 2003 XML，读取已保存的公式结果。PMSD 支持当前适配的 PMSAMPLE v2/标志 3 采样结构及 END1 结束块，校验 CRC 并保留无效采样断点；建议保留原文件名用于识别时区。单文件最多 50 MB，单表最多 250,000 行、512 列。</p><div class="dialog-actions"><button id="close-help" class="primary">知道了</button></div></dialog>
+  <dialog id="help-dialog"><h2>使用说明</h2><p>上传 Excel、CSV、JSON、TXT、PMSD 文件，或在“粘贴数据”中粘贴 Excel 表格。第一行为列名，第一列为时间，其余列为数值。上传的数据在浏览器内处理。保持 index.html、vendor、configs 同级，并通过 HTTP/HTTPS 网站访问。</p><p>配置分为“基础配置”和“序列”。基础配置统一保存时间格式、纵轴上下限、坐标区域、标题正则及平均值小数位数。序列配置保存勾选、颜色和全部手动坐标分配，包括未勾选但已分配的序列。两类分别记住最后选择和来源，可以使用同名配置。</p><p>展开“分类配置”并选择“基础配置”，可编辑标题正则、坐标区域和平均值小数位数；纵轴范围在“坐标范围”中调整。平均值小数位数默认为 configs/base.json 中的 averageDecimals，交付值为 3，支持 0～12 位整数。修改后立即更新平均值显示，命名保存后可复用。A/B 数值和最大、最小值继续使用原有数值显示方式，时间统计留空。</p><p>基础配置的修改会统一标记为“已修改”。切换基础配置同时应用标题正则、坐标轴及精度；切换序列配置只恢复勾选、颜色和曲线坐标分配。可以先选择配置再加载数据。没有序列配置时按 selection.json 的默认勾选项加载；交付默认为空。</p><p>本地“保存”写入 IndexedDB，同类同名更新；“导入到本地”加入配置列表，点击后应用；“导出”将当前类型的 defaults 和全部本地 configs 写入 base.json 或 selection.json，可手动替换网站中的同名文件。云端列表只读，网页不会自动上传或改写文件。配置不包含数据文件。</p><p>启动、刷新或点击云端“刷新”会读取 ./configs/base.json 和 ./configs/selection.json，默认值来自这两份 JSON。基础配置与序列配置为本版结构，不读取或迁移旧版配置。更换浏览器、地址或清理站点数据会影响本地配置，可用导出文件备份。</p><p>标题正则从原始列名处理，替换支持 $1、$2 等捕获分组，可预览、停用、取消或恢复文件默认规则。未匹配或结果为空时保留原名，无效正则不会应用。手动分配坐标组不会改变曲线勾选状态，所有手动分配随序列配置保存。</p><p>“坐标区域”从绘图区顶部向下按 0～100% 设置每组起始与终止比例，支持重叠、小数和恢复默认；“坐标范围”可设置上下限。坐标组固定使用 L（左侧）或 R（右侧），增减曲线不改变其左右位置；四个数值范围组及全高 R 自动组参与自动匹配，中部 L、底部 R、全高 L 自动组可在“曲线坐标”中手动选择。默认分组范围、左右位置、颜色及自动拓宽规则来自 base.json。曲线保留数据原始顺序，重复时间和时间回退不会被排序。</p><p>勾选“区间游标”显示 A、B 两条可自由交叉的竖线，A/B 身份和数值列不随左右位置互换，统计按两条线之间的范围计算。同一结果表显示各条已选序列在 A/B 处的实际数值，以及勾选的最大值、最小值、平均值。时间单独一行，日期和时刻分两行显示，最值和平均值单元格留空，统计数值居中。统计包含两端，逐列忽略缺失值，平均值为有效采样的算术平均。游标处缺失值显示“—”，重复时间使用原始顺序第一行。点击统计区右上角 COPY 可复制整张表，包含表头、时间行和全部已选序列，按当前精度保留所勾选的统计列，可直接粘贴到 Excel；复制时日期和时刻合并为同一个单元格，时间统计仍留空。</p><p>图上方显示 A–B 时长，按时:分:秒显示，含毫秒时保留三位，超过 24 小时不回绕；普通数值时间按秒换算，文本顺序不计算时长。可拖动竖线，或聚焦后用方向键、Home/End 移动；缩放和平移保留区间，“重置区间”在当前视野重新放置，统计面板可收起/展开，桌面可拖动左侧分隔线调整面板宽度，表头右边界可拖动调整每列宽度；宽度在当前页面中保留，窄屏结果显示在图下方。</p><p>单点竖线、水平线和跟随默认开启，显示曲线后立即出现，鼠标移动时竖线吸附采样点、水平线跟随鼠标高度。Ctrl + 中键开关水平线，关闭十字线后仍保留竖线；Ctrl + 左键固定或恢复两条线跟随，Ctrl + 右键切换标签和数值框；Ctrl + 滚轮或底部滑块缩放，普通拖动平移。侧栏按钮可收起序列和配置。点击“清空数据”清除数据、粘贴内容、预览和游标，保留已保存的基础与序列配置及其最后选择。</p><p>Excel 支持工作簿、模板、二进制表及 Excel 2003 XML，读取已保存的公式结果。PMSD 支持当前适配的 PMSAMPLE v2/标志 3 采样结构及 END1 结束块，校验 CRC 并保留无效采样断点；建议保留原文件名用于识别时区。单文件最多 50 MB，单表最多 250,000 行、512 列。</p><div class="dialog-actions"><button id="close-help" class="primary">知道了</button></div></dialog>
   <script src="vendor/jszip.min.js"></script>
   <script src="vendor/xlsx.full.min.js"></script>
   <script>/* Local data adapters. Excel parsing: SheetJS CE (Apache-2.0); ZIP handling: JSZip (MIT). */
@@ -609,7 +615,8 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
   else root.CurveCore = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const AXIS_IDS = ['small', 'thermal', 'medium', 'large', 'auto'];
+  const RANGE_IDS = ['small', 'thermal', 'medium', 'large'];
+  const AXIS_IDS = [...RANGE_IDS, 'auto', 'auto-middle-left', 'auto-bottom-right', 'auto-full-left'];
   const PALETTE = [], RANGES = [], AXIS_GROUPS = [];
   let defaults = null, DEFAULT_HEADER_RULE;
   function requireDefaults() {
@@ -818,6 +825,9 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     const region = axisRegionFor(group, regions);
     return `${formatNumber(region.start)}%～${formatNumber(region.end)}%`;
   }
+  function axisGroupLabel(group, regions = {}) {
+    return `${group.groupLabel || group.label}组 · ${axisRegionLabel(group, regions)} · ${group.side}`;
+  }
   function axesFor(series, limits = {}, assignments = {}, regions = {}) {
     return AXIS_GROUPS.flatMap(group => {
       const members = series.filter(s => s.count && axisIdFor(s, assignments) === group.id);
@@ -921,8 +931,12 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     const seen = new Set(), groups = value.axisGroups.map(group => {
       if (!group || !AXIS_IDS.includes(group.id) || seen.has(group.id) || typeof group.label !== 'string' || !group.label.trim() || group.label.length > 120 || !validColor(group.color)) throw new Error('默认坐标组的标识、名称或颜色无效。');
       seen.add(group.id);
-      if (group.id !== 'auto' && (!Number.isFinite(group.min) || !Number.isFinite(group.max) || group.min >= group.max)) throw new Error('默认坐标组的范围无效。');
-      return { id: group.id, ...(group.id === 'auto' ? {} : { min: group.min, max: group.max }), label: group.label, color: group.color };
+      if (!['L', 'R'].includes(group.side)) throw new Error('默认坐标组的 side 必须为 L 或 R。');
+      if (typeof group.autoMatch !== 'boolean' || (group.id === 'auto' && !group.autoMatch)) throw new Error('默认坐标组的 autoMatch 必须为布尔值，兜底自动组须参与自动匹配。');
+      const ranged = RANGE_IDS.includes(group.id);
+      if (ranged && (!Number.isFinite(group.min) || !Number.isFinite(group.max) || group.min >= group.max)) throw new Error('默认坐标组的范围无效。');
+      if (!ranged && (group.min !== undefined || group.max !== undefined || (group.id !== 'auto' && group.autoMatch))) throw new Error('手动自动组不能设置匹配范围或参与自动匹配。');
+      return { id: group.id, ...(ranged ? { min: group.min, max: group.max } : {}), label: group.label, color: group.color, side: group.side, autoMatch: group.autoMatch };
     });
     const bounds = value.autoBounds;
     if (!bounds || !Number.isFinite(bounds.paddingPercent) || bounds.paddingPercent < 0 || bounds.paddingPercent > 100 || !Number.isFinite(bounds.minimumConstantPadding) || bounds.minimumConstantPadding <= 0 || typeof bounds.roundOutward !== 'boolean') throw new Error('base.json 的默认自动上下限规则无效。');
@@ -933,9 +947,9 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     const next = Object.fromEntries(CONFIG_TYPES.map(type => [type, validateDefaults(type, value?.[type])]));
     const groups = next.base.axisGroups.map(group => ({ ...group, band: [next.base.axisRegions[group.id].start / 100, next.base.axisRegions[group.id].end / 100] }));
     defaults = next; DEFAULT_HEADER_RULE = Object.freeze({ ...next.base.headerRule });
-    AXIS_GROUPS.splice(0, AXIS_GROUPS.length, ...groups); RANGES.splice(0, RANGES.length, ...groups.filter(g => g.id !== 'auto')); PALETTE.splice(0, PALETTE.length, ...next.selection.palette);
+    AXIS_GROUPS.splice(0, AXIS_GROUPS.length, ...groups); RANGES.splice(0, RANGES.length, ...groups.filter(g => g.autoMatch && RANGE_IDS.includes(g.id))); PALETTE.splice(0, PALETTE.length, ...next.selection.palette);
   }
-  return { RANGES, AXIS_GROUPS, PALETTE, TIME_MODES, CONFIG_TYPES, get DEFAULT_HEADER_RULE() { return DEFAULT_HEADER_RULE; }, get defaultsReady() { return !!defaults; }, requireDefaults, getDefaults, configureDefaults, validateDefaults, validateHeaderRule, createHeaderFormatter, renameHeaders, validateProfile, validateProfiles, validateAverageDecimals, formatAverage, numeric, rangeFor, keyOf, normalizeHeader, colorAt, parseTextTime, readSheet, axesFor, axisIdFor, axisRegionFor, axisRegionLabel, nearest, intervalStats, formatNumber, formatTime, formatDuration, validateAxisLimits, validateAxisRegions };
+  return { RANGES, AXIS_GROUPS, PALETTE, TIME_MODES, CONFIG_TYPES, get DEFAULT_HEADER_RULE() { return DEFAULT_HEADER_RULE; }, get defaultsReady() { return !!defaults; }, requireDefaults, getDefaults, configureDefaults, validateDefaults, validateHeaderRule, createHeaderFormatter, renameHeaders, validateProfile, validateProfiles, validateAverageDecimals, formatAverage, numeric, rangeFor, keyOf, normalizeHeader, colorAt, parseTextTime, readSheet, axesFor, axisIdFor, axisRegionFor, axisRegionLabel, axisGroupLabel, nearest, intervalStats, formatNumber, formatTime, formatDuration, validateAxisLimits, validateAxisRegions };
 });
 </script><script>/* Canvas time-series renderer, kept local with no remote dependencies. */
 (function () {
@@ -1015,11 +1029,11 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
         if (grids.has(key)) continue; grids.add(key);
         for (let i = 0; i <= area.ticks; i++) line(g.left, area.top + area.height * i / area.ticks, right, area.top + area.height * i / area.ticks, '#e9edf5', true);
       }
-      o.yAxis.forEach((axis, index) => {
+      o.yAxis.forEach(axis => {
         const area = this.axisBounds(axis);
-        const isLeft = index % 2 === 0, x = isLeft ? g.left - axis.offset : right + axis.offset;
+        const isLeft = axis.position !== 'right', x = isLeft ? g.left - axis.offset : right + axis.offset;
         line(x, area.top, x, area.bottom, '#e0e5ef'); ctx.fillStyle = axis.axisLabel.color;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(axis.name, x, area.top - 15);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(axis.name, x, area.top - (axis.nameGap ?? 15));
         ctx.textAlign = isLeft ? 'right' : 'left'; ctx.textBaseline = 'middle';
         for (let tick = 0; tick <= area.ticks; tick++) { const ratio = tick / area.ticks, value = axis.min * (1 - ratio) + axis.max * ratio; ctx.fillText(CurveCore.formatNumber(value), x + (isLeft ? -9 : 9), area.bottom - area.height * ratio); }
       });
@@ -1218,9 +1232,10 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
   let configsReady;
   const activeKey = type => type === 'base' ? 'baseActive' : 'active';
   const dirtyKey = type => type === 'base' ? 'baseDirty' : 'dirty';
-  const hover = { following: false, labels: true, point: null };
+  const hover = { following: true, crosshair: true, labels: true, point: null };
   const interval = { enabled: false, bounds: null, metrics: new Set(), drag: null, cache: null, pending: false };
   const intervalLayout = { collapsed: false, width: null, columns: {}, customColumns: false };
+  let intervalCopyPending = false;
   const INTERVAL_METRICS = { max: '最大值', min: '最小值', mean: '平均值' };
   let hoverPending = false, hoverEpoch = 0, pointer = null;
   let toastTimer;
@@ -1396,21 +1411,24 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
       const swatch = document.createElement('span'); swatch.className = 'swatch'; swatch.style.background = s.color;
       const name = document.createElement('strong'); name.textContent = s.label;
       const group = C.AXIS_GROUPS.find(g => g.id === C.axisIdFor(s, state.axisAssignments));
-      name.title = s.count ? `${s.label}｜数据 ${C.formatNumber(s.min)} ~ ${C.formatNumber(s.max)}｜坐标组 ${group.label} · ${C.axisRegionLabel(group, state.axisRegions)}` : `${s.label}｜无有效数值`;
+      name.title = s.count ? `${s.label}｜数据 ${C.formatNumber(s.min)} ~ ${C.formatNumber(s.max)}｜${C.axisGroupLabel(group, state.axisRegions)}` : `${s.label}｜无有效数值`;
       title.append(swatch, name);
       const meta = document.createElement('div'); meta.className = 'series-meta';
       const minmax = document.createElement('span'); minmax.textContent = s.count ? `${C.formatNumber(s.min)} ~ ${C.formatNumber(s.max)}` : '无有效数值';
-      const range = document.createElement('span'); range.className = 'range'; range.textContent = s.count ? group.label : '无坐标轴';
+      const range = document.createElement('span'); range.className = 'range'; range.textContent = s.count ? `${group.label} · ${group.side}` : '无坐标轴';
       meta.append(minmax, range); content.append(title, meta); label.append(input, content); fragment.append(label);
     }
     if (!list.length) { const p = document.createElement('p'); p.className = 'empty-list'; p.textContent = state.data ? '没有匹配的序列' : '上传或粘贴数据后，序列将显示在这里。'; fragment.append(p); }
     $('series-list').replaceChildren(fragment);
   }
-  function hideHover() { $('hover-card').hidden = $('cursor-line').hidden = $('cursor-label').hidden = true; }
+  function hideHover() { $('hover-card').hidden = $('cursor-line').hidden = $('cursor-horizontal').hidden = $('cursor-label').hidden = true; }
   function cancelHoverMove() { hoverEpoch++; hoverPending = false; pointer = null; }
   function clearHover() { cancelHoverMove(); hover.point = null; hideHover(); }
-  function updateHoverStatus() { $('hover-status').textContent = `跟随：${hover.following ? '开' : '关'} · 标签：${hover.labels ? '开' : '关'}`; }
-  function axisPosition(index) { return `${index % 2 === 0 ? '左' : '右'}${Math.floor(index / 2) + 1}`; }
+  function updateHoverStatus() { $('hover-status').textContent = `跟随：${hover.following ? '开' : '关'} · 十字线：${hover.crosshair ? '开' : '关'} · 标签：${hover.labels ? '开' : '关'}`; }
+  function axisPosition(index) {
+    const side = state.axes[index].side, number = state.axes.slice(0, index + 1).filter(axis => axis.side === side).length;
+    return `${side === 'L' ? '左' : '右'}${number}`;
+  }
   let axisEditors = [], resetAllLimits = false, axisAssignmentDraft = {}, regionEditors = [];
   function clearAxisError() {
     $('axis-error').textContent = '';
@@ -1428,7 +1446,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
       const row = document.createElement('fieldset'); row.className = 'axis-editor';
       const heading = document.createElement('legend'); heading.style.color = axis.color;
       const status = document.createElement('span'); status.className = 'axis-mode'; status.textContent = axis.manual ? '手动' : '自动';
-      heading.append(`${axisPosition(index)} · ${axis.groupLabel}组 · ${axis.region}`, status);
+      heading.append(`${axisPosition(index)} · ${C.axisGroupLabel(axis, state.axisRegions)}`, status);
       const names = document.createElement('p'); names.className = 'axis-series';
       names.textContent = selectedSeries().filter(s => s.count && C.axisIdFor(s, state.axisAssignments) === axis.id).map(s => s.label).join('、'); names.title = names.textContent;
       const fields = document.createElement('div'); fields.className = 'axis-fields';
@@ -1476,7 +1494,8 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
       const description = document.createElement('span'), name = document.createElement('strong'), status = document.createElement('small');
       name.textContent = s.label; name.title = s.label; status.textContent = state.selected.has(s.key) ? '已显示' : '未勾选'; description.append(name, status);
       const select = document.createElement('select'); select.className = 'select-control'; select.setAttribute('aria-label', `${s.label} 坐标系`);
-      const choices = [{ id: '', label: `自动匹配（${s.range?.label || '自动'}组）` }, ...C.AXIS_GROUPS.map(group => ({ id: group.id, label: `${group.label}组 · ${C.axisRegionLabel(group, state.axisRegions)}` }))];
+      const automatic = C.AXIS_GROUPS.find(group => group.id === (s.range?.id || 'auto'));
+      const choices = [{ id: '', label: `自动匹配（${C.axisGroupLabel(automatic, state.axisRegions)}）` }, ...C.AXIS_GROUPS.map(group => ({ id: group.id, label: C.axisGroupLabel(group, state.axisRegions) }))];
       select.replaceChildren(...choices.map(choice => Object.assign(document.createElement('option'), { value: choice.id, textContent: choice.label })));
       select.value = axisAssignmentDraft[s.key] || '';
       select.onchange = () => { if (select.value) axisAssignmentDraft[s.key] = select.value; else delete axisAssignmentDraft[s.key]; };
@@ -1511,17 +1530,17 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     const fragment = document.createDocumentFragment();
     regionEditors = C.AXIS_GROUPS.map(group => {
       const row = document.createElement('fieldset'); row.className = 'axis-editor';
-      const legend = document.createElement('legend'); legend.textContent = `${group.label}组`;
+      const legend = document.createElement('legend'); legend.textContent = C.axisGroupLabel(group, state.axisRegions);
       const fields = document.createElement('div'); fields.className = 'axis-fields';
       const editor = { group }, region = C.axisRegionFor(group, state.axisRegions);
       for (const [key, label] of [['start', '起始比例 (%)'], ['end', '终止比例 (%)']]) {
         const field = document.createElement('label'), input = document.createElement('input');
-        input.type = 'number'; input.min = '0'; input.max = '100'; input.step = 'any'; input.value = String(region[key]);
-        input.setAttribute('aria-label', `${group.label}组 ${label}`); input.setAttribute('aria-describedby', 'axis-region-error');
+        input.id = `axis-region-${key}-${group.id}`; input.type = 'number'; input.min = '0'; input.max = '100'; input.step = 'any'; input.value = String(region[key]);
+        input.setAttribute('aria-label', `${C.axisGroupLabel(group)} ${label}`); input.setAttribute('aria-describedby', 'axis-region-error');
         input.oninput = clearRegionError; field.append(label, input); fields.append(field); editor[key] = input;
       }
       const reset = document.createElement('button'); reset.type = 'button'; reset.textContent = '恢复默认';
-      reset.setAttribute('aria-label', `${group.label}组 恢复默认`);
+      reset.setAttribute('aria-label', `${C.axisGroupLabel(group)} 恢复默认`);
       reset.onclick = () => { resetRegionEditor(editor); clearRegionError(); };
       fields.append(reset); row.append(legend, fields); fragment.append(row); return editor;
     });
@@ -1534,7 +1553,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
       const { group } = editor, start = C.numeric(editor.start.value), end = C.numeric(editor.end.value);
       try { C.validateAxisRegions({ [group.id]: { start, end } }); }
       catch (error) {
-        $('axis-region-error').textContent = `${group.label}组：${error.message}`;
+        $('axis-region-error').textContent = `${C.axisGroupLabel(group)}：${error.message}`;
         editor.start.setAttribute('aria-invalid', 'true'); editor.end.setAttribute('aria-invalid', 'true');
         (start === null || start < 0 || start >= end ? editor.start : editor.end).focus(); return;
       }
@@ -1577,6 +1596,8 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     panel.classList.toggle('interval-collapsed', collapsed); $('interval-results-content').hidden = collapsed;
     toggle.textContent = collapsed ? '统计' : '收起'; toggle.title = collapsed ? '展开区间统计' : '收起区间统计';
     toggle.setAttribute('aria-label', toggle.title); toggle.setAttribute('aria-expanded', String(!collapsed));
+    $('interval-copy').hidden = collapsed;
+    $('interval-copy').disabled = intervalCopyPending || !interval.enabled || !state.data || !interval.bounds;
     grip.hidden = collapsed || (window.innerWidth || 1280) <= 1100;
     if (intervalLayout.width !== null) panel.style.width = `${intervalLayout.width}px`;
     grip.setAttribute('aria-valuemin', min); grip.setAttribute('aria-valuemax', max);
@@ -1646,12 +1667,42 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
   }
   function appendIntervalTime(cell, x) {
     const value = intervalTime(x), parts = state.data.kind === 'time' && /^(\d{4}-\d{2}-\d{2}) (.+)$/.exec(value);
+    cell.setAttribute('data-copy-value', value);
     if (parts) {
       const date = document.createElement('span'), clock = document.createElement('span');
       date.className = 'interval-date'; date.textContent = parts[1]; clock.className = 'interval-clock'; clock.textContent = parts[2];
       cell.append(date, document.createTextNode('\n'), clock);
     } else cell.textContent = value;
     cell.title = value;
+  }
+  function copyTextFallback(text) {
+    const focused = document.activeElement, input = document.createElement('textarea');
+    input.value = text; input.readOnly = true; input.tabIndex = -1; input.setAttribute('aria-hidden', 'true');
+    input.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0'; document.body.append(input);
+    try {
+      input.select();
+      if (!document.execCommand?.('copy')) throw new Error('浏览器未允许写入剪贴板');
+    } finally { input.remove(); focused?.focus?.({ preventScroll: true }); }
+  }
+  async function copyIntervalTable() {
+    if (intervalCopyPending || !interval.enabled || !state.data || !interval.bounds || intervalLayout.collapsed) return;
+    // Capture every row, including scrolled-out rows, before the asynchronous clipboard call.
+    renderIntervalResults();
+    const rows = [...Array.from($('interval-table-head').children), ...Array.from($('interval-table-body').children)];
+    const cellText = cell => {
+      const value = cell.getAttribute('data-copy-value') ?? cell.textContent;
+      return /[\t\r\n"]/.test(value) ? '"' + value.replace(/"/g, '""') + '"' : value;
+    };
+    const text = rows.map(row => Array.from(row.children, cellText).join('\t')).join('\r\n');
+    intervalCopyPending = true; syncIntervalPanel();
+    try {
+      if (window.navigator?.clipboard?.writeText) {
+        try { await window.navigator.clipboard.writeText(text); }
+        catch { copyTextFallback(text); }
+      } else copyTextFallback(text);
+      notify('区间统计表已复制，可直接粘贴到 Excel。');
+    } catch (error) { notify(`复制失败：${error.message}。请允许剪贴板访问，或手动选择表格复制。`, true); }
+    finally { intervalCopyPending = false; syncIntervalPanel(); }
   }
   function renderIntervalResults() {
     const metrics = Object.keys(INTERVAL_METRICS).filter(key => interval.metrics.has(key));
@@ -1807,18 +1858,26 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     }
     const { data } = state, series = selectedSeries();
     const axes = C.axesFor(series, state.axisLimits, state.axisAssignments, state.axisRegions); state.axes = axes; $('axis-settings').disabled = !axes.length; $('axis-legend').hidden = !axes.length;
-    const leftCount = Math.ceil(axes.length / 2), rightCount = Math.floor(axes.length / 2);
-    const grid = { top: 32, bottom: 66, left: 58 + Math.max(0, leftCount - 1) * 69, right: 28 + rightCount * 66 };
+    // Share a column only with separated bands; touching bands would overlap boundary labels.
+    const lanes = { L: [], R: [] }, placements = axes.map(axis => {
+      const columns = lanes[axis.side], overlaps = band => axis.band[0] <= band[1] && band[0] <= axis.band[1];
+      let lane = columns.findIndex(bands => !bands.some(overlaps));
+      if (lane < 0) { lane = columns.length; columns.push([]); }
+      columns[lane].push(axis.band); return lane;
+    });
+    const leftCount = lanes.L.length, rightCount = lanes.R.length;
+    const grid = { top: 32 + Math.max(0, leftCount - 1, rightCount - 1) * 14, bottom: 66, left: 58 + Math.max(0, leftCount - 1) * 69, right: 28 + rightCount * 66 };
+    $('plot-wrap').style.minWidth = `${Math.max(620, grid.left + grid.right + 300)}px`;
     $('chart-empty').hidden = series.length > 0 && axes.length > 0;
     $('chart-empty').textContent = series.length ? '所选序列没有有效数值' : '勾选左侧序列，开始查看曲线';
     const legend = document.createDocumentFragment();
     const caption = document.createElement('span'); caption.className = 'axis-caption'; caption.textContent = '纵轴范围'; legend.append(caption);
     axes.forEach((a, i) => {
       const tag = document.createElement('button'); tag.type = 'button'; tag.className = 'axis-tag';
-      tag.title = `${a.groupLabel}组 · ${a.region}；点击调整上下限`; tag.setAttribute('aria-label', `${axisPosition(i)}，${tag.title}，当前 ${a.label}${a.manual ? '，手动' : '，自动'}`);
+      tag.title = `${C.axisGroupLabel(a, state.axisRegions)}；点击调整上下限`; tag.setAttribute('aria-label', `${axisPosition(i)}，${tag.title}，当前 ${a.label}${a.manual ? '，手动' : '，自动'}`);
       tag.onclick = () => openAxisSettings(a.id);
       const dot = document.createElement('i'); dot.style.background = a.color;
-      tag.append(dot, document.createTextNode(`${axisPosition(i)} ${a.groupLabel}组：${a.label}${a.manual ? ' · 手动' : ''}`)); legend.append(tag);
+      tag.append(dot, document.createTextNode(`${C.axisGroupLabel(a, state.axisRegions)}：${a.label}${a.manual ? ' · 手动' : ''}`)); legend.append(tag);
     });
     $('axis-legend').replaceChildren(legend);
     const allAxes = axes.length ? axes : [{ ...C.RANGES[0], id: 'empty', band: [0, 1] }];
@@ -1829,8 +1888,8 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
         axisLine: { lineStyle: { color: '#dfe5ef' } }, axisTick: { show: false }, splitLine: { show: true, lineStyle: { color: '#f1f3f8', type: 'dashed' } },
         axisLabel: { color: '#929caf', fontSize: 11, margin: 13, hideOverlap: true, ...(data.kind === 'time' ? { formatter: value => C.formatTime(value, data.domain[1] - data.domain[0] < 86400000) } : {}) },
         axisPointer: { show: false } },
-      yAxis: allAxes.map((a, i) => ({ type: 'value', min: a.min, max: a.max, name: a.label, band: a.band || [0, 1], nameLocation: 'end', nameGap: 18,
-        nameTextStyle: { color: a.color, fontSize: 10 }, position: i % 2 === 0 ? 'left' : 'right', offset: Math.floor(i / 2) * 69, splitNumber: 5,
+      yAxis: allAxes.map((a, i) => ({ type: 'value', min: a.min, max: a.max, name: `${a.label} · ${a.side}`, band: a.band || [0, 1], nameLocation: 'end', nameGap: 15 + (placements[i] || 0) * 14,
+        nameTextStyle: { color: a.color, fontSize: 10 }, position: a.side === 'L' ? 'left' : 'right', offset: (placements[i] || 0) * 69, splitNumber: 5,
         axisLine: { show: true, lineStyle: { color: '#e0e5ef' } }, axisTick: { show: false },
         axisLabel: { color: a.color, fontSize: 11, formatter: value => C.formatNumber(value) },
         splitLine: { show: i === 0, lineStyle: { color: '#edf0f6', type: 'dashed' } } })),
@@ -1850,6 +1909,8 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
   }
   function updateSummary() {
     const d = state.data;
+    const filename = d ? state.filename : '';
+    $('current-file').textContent = filename; $('current-file').title = filename; $('current-file').hidden = !filename;
     if (!d) {
       $('chart-subtitle').textContent = '等待上传或粘贴数据';
       $('time-summary').textContent = '暂无数据';
@@ -1890,7 +1951,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
       state.axisLimits = C.validateAxisLimits(base.axisLimits); state.axisRegions = C.validateAxisRegions(base.axisRegions);
       state.headerRule = C.validateHeaderRule(base.headerRule); state.averageDecimals = base.averageDecimals;
     }
-    hover.following = false; hover.labels = true;
+    hover.following = hover.crosshair = hover.labels = true;
     for (const id of ['series-search', 'data-input', 'paste-input']) $(id).value = '';
     $('config-name').value = state.configNames[state.configType];
     $('time-mode').value = $('paste-time-mode').value = state.lastMode;
@@ -2145,23 +2206,33 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
   function insidePlot(event) {
     return state.axes.length > 0 && !$('view-panel').hidden && chart.containPixel({ gridIndex: 0 }, [event.offsetX, event.offsetY]);
   }
-  function captureHover(event) {
-    if (!insidePlot(event)) return;
+  function hoverPointAt(event) {
     const data = state.data;
     const x = chart.convertFromPixel({ xAxisIndex: 0 }, event.offsetX);
     const index = data.kind === 'category' ? Math.max(0, Math.min(data.rows.length - 1, Math.round(x))) : C.nearest(data.rows, x);
     const { top, bottom } = state.plot;
-    hover.point = { data, index, yRatio: (event.offsetY - top) / Math.max(1, chart.getHeight() - top - bottom) };
+    return { data, index, yRatio: (event.offsetY - top) / Math.max(1, chart.getHeight() - top - bottom) };
+  }
+  function captureHover(event) {
+    if (!insidePlot(event)) return;
+    hover.point = hoverPointAt(event);
     refreshHover();
   }
   function refreshHover() {
+    if (!state.data || !state.axes.length || $('view-panel').hidden) return hideHover();
+    if (!hover.point || hover.point.data !== state.data) {
+      const { left, right, top, bottom } = state.plot;
+      hover.point = hoverPointAt({ offsetX: (left + chart.getWidth() - right) / 2, offsetY: (top + chart.getHeight() - bottom) / 2 });
+    }
     const point = hover.point;
-    if (!point || point.data !== state.data || !state.axes.length || $('view-panel').hidden) return hideHover();
     const data = state.data, row = data.rows[point.index];
     const pixelX = chart.convertToPixel({ xAxisIndex: 0 }, data.kind === 'category' ? point.index : row.x);
     const { top, bottom, left, right } = state.plot, height = chart.getHeight(), width = chart.getWidth();
     if (!Number.isFinite(pixelX) || height <= top + bottom || pixelX < left - 1 || pixelX > width - right + 1) return hideHover();
     const line = $('cursor-line'); line.hidden = false; line.style.cssText = `left:${pixelX}px;top:${top}px;height:${height - top - bottom}px`;
+    const pixelY = top + point.yRatio * (height - top - bottom), horizontal = $('cursor-horizontal');
+    horizontal.hidden = !hover.crosshair;
+    horizontal.style.cssText = `left:${left}px;top:${pixelY}px;width:${width - left - right}px`;
     const label = $('cursor-label'), card = $('hover-card');
     label.hidden = card.hidden = !hover.labels;
     if (!hover.labels) return;
@@ -2170,7 +2241,6 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     const selected = selectedSeries();
     card.innerHTML = `<div class="hover-time">${escapeHTML(timeText(row))} <span style="font-weight:400;color:#909aaa">· 第 ${row.sourceRow} 行</span></div>` + selected.map(s => `<div class="hover-row"><span class="swatch" style="background:${s.color}"></span><span class="hover-name">${escapeHTML(s.label)}</span><strong>${C.formatNumber(row.values[data.series.indexOf(s)])}</strong></div>`).join('');
     // Keep the saved data point anchored when resizing or changing the view.
-    const pixelY = top + point.yRatio * (height - top - bottom);
     const cardWidth = card.offsetWidth;
     card.style.left = `${pixelX + cardWidth + 20 < width ? pixelX + 18 : Math.max(8, pixelX - cardWidth - 18)}px`;
     card.style.top = `${Math.max(6, Math.min(pixelY - 24, height - card.offsetHeight - 8))}px`;
@@ -2200,6 +2270,17 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     if (hover.following) captureHover(position);
     updateHoverStatus();
   });
+  $('plot-wrap').addEventListener('mousedown', event => {
+    const position = plotPointer(event);
+    if (!event.ctrlKey || event.button !== 1 || !insidePlot(position)) return;
+    event.preventDefault(); hover.crosshair = !hover.crosshair;
+    if (hover.crosshair && hover.following) captureHover(position);
+    else refreshHover();
+    updateHoverStatus();
+  });
+  $('plot-wrap').addEventListener('auxclick', event => {
+    if (event.ctrlKey && event.button === 1 && insidePlot(plotPointer(event))) event.preventDefault();
+  });
   $('plot-wrap').addEventListener('contextmenu', event => {
     if (!event.ctrlKey || !insidePlot(plotPointer(event))) return;
     event.preventDefault(); hover.labels = !hover.labels; refreshHover(); updateHoverStatus();
@@ -2207,6 +2288,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
   chart.on('datazoom', event => { const z = event.batch?.[0] || event; state.zoom = [z.start ?? state.zoom[0], z.end ?? state.zoom[1]]; cancelHoverMove(); refreshHover(); refreshInterval(); });
   new ResizeObserver(() => { if (!$('view-panel').hidden) resizeIntervalChart(); }).observe($('chart'));
   $('interval-panel-toggle').onclick = () => { intervalLayout.collapsed = !intervalLayout.collapsed; renderIntervalResults(); resizeIntervalChart(); };
+  $('interval-copy').onclick = copyIntervalTable;
   bindIntervalResize($('interval-panel-resizer'), {
     direction: -1, limits: intervalPanelLimits,
     get: () => $('interval-results').getBoundingClientRect().width || intervalLayout.width || Math.min(600, ($('chart-body').clientWidth || chart.getWidth()) * .38),

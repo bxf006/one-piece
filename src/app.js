@@ -14,9 +14,10 @@
   let configsReady;
   const activeKey = type => type === 'base' ? 'baseActive' : 'active';
   const dirtyKey = type => type === 'base' ? 'baseDirty' : 'dirty';
-  const hover = { following: false, labels: true, point: null };
+  const hover = { following: true, crosshair: true, labels: true, point: null };
   const interval = { enabled: false, bounds: null, metrics: new Set(), drag: null, cache: null, pending: false };
   const intervalLayout = { collapsed: false, width: null, columns: {}, customColumns: false };
+  let intervalCopyPending = false;
   const INTERVAL_METRICS = { max: '最大值', min: '最小值', mean: '平均值' };
   let hoverPending = false, hoverEpoch = 0, pointer = null;
   let toastTimer;
@@ -192,21 +193,24 @@
       const swatch = document.createElement('span'); swatch.className = 'swatch'; swatch.style.background = s.color;
       const name = document.createElement('strong'); name.textContent = s.label;
       const group = C.AXIS_GROUPS.find(g => g.id === C.axisIdFor(s, state.axisAssignments));
-      name.title = s.count ? `${s.label}｜数据 ${C.formatNumber(s.min)} ~ ${C.formatNumber(s.max)}｜坐标组 ${group.label} · ${C.axisRegionLabel(group, state.axisRegions)}` : `${s.label}｜无有效数值`;
+      name.title = s.count ? `${s.label}｜数据 ${C.formatNumber(s.min)} ~ ${C.formatNumber(s.max)}｜${C.axisGroupLabel(group, state.axisRegions)}` : `${s.label}｜无有效数值`;
       title.append(swatch, name);
       const meta = document.createElement('div'); meta.className = 'series-meta';
       const minmax = document.createElement('span'); minmax.textContent = s.count ? `${C.formatNumber(s.min)} ~ ${C.formatNumber(s.max)}` : '无有效数值';
-      const range = document.createElement('span'); range.className = 'range'; range.textContent = s.count ? group.label : '无坐标轴';
+      const range = document.createElement('span'); range.className = 'range'; range.textContent = s.count ? `${group.label} · ${group.side}` : '无坐标轴';
       meta.append(minmax, range); content.append(title, meta); label.append(input, content); fragment.append(label);
     }
     if (!list.length) { const p = document.createElement('p'); p.className = 'empty-list'; p.textContent = state.data ? '没有匹配的序列' : '上传或粘贴数据后，序列将显示在这里。'; fragment.append(p); }
     $('series-list').replaceChildren(fragment);
   }
-  function hideHover() { $('hover-card').hidden = $('cursor-line').hidden = $('cursor-label').hidden = true; }
+  function hideHover() { $('hover-card').hidden = $('cursor-line').hidden = $('cursor-horizontal').hidden = $('cursor-label').hidden = true; }
   function cancelHoverMove() { hoverEpoch++; hoverPending = false; pointer = null; }
   function clearHover() { cancelHoverMove(); hover.point = null; hideHover(); }
-  function updateHoverStatus() { $('hover-status').textContent = `跟随：${hover.following ? '开' : '关'} · 标签：${hover.labels ? '开' : '关'}`; }
-  function axisPosition(index) { return `${index % 2 === 0 ? '左' : '右'}${Math.floor(index / 2) + 1}`; }
+  function updateHoverStatus() { $('hover-status').textContent = `跟随：${hover.following ? '开' : '关'} · 十字线：${hover.crosshair ? '开' : '关'} · 标签：${hover.labels ? '开' : '关'}`; }
+  function axisPosition(index) {
+    const side = state.axes[index].side, number = state.axes.slice(0, index + 1).filter(axis => axis.side === side).length;
+    return `${side === 'L' ? '左' : '右'}${number}`;
+  }
   let axisEditors = [], resetAllLimits = false, axisAssignmentDraft = {}, regionEditors = [];
   function clearAxisError() {
     $('axis-error').textContent = '';
@@ -224,7 +228,7 @@
       const row = document.createElement('fieldset'); row.className = 'axis-editor';
       const heading = document.createElement('legend'); heading.style.color = axis.color;
       const status = document.createElement('span'); status.className = 'axis-mode'; status.textContent = axis.manual ? '手动' : '自动';
-      heading.append(`${axisPosition(index)} · ${axis.groupLabel}组 · ${axis.region}`, status);
+      heading.append(`${axisPosition(index)} · ${C.axisGroupLabel(axis, state.axisRegions)}`, status);
       const names = document.createElement('p'); names.className = 'axis-series';
       names.textContent = selectedSeries().filter(s => s.count && C.axisIdFor(s, state.axisAssignments) === axis.id).map(s => s.label).join('、'); names.title = names.textContent;
       const fields = document.createElement('div'); fields.className = 'axis-fields';
@@ -272,7 +276,8 @@
       const description = document.createElement('span'), name = document.createElement('strong'), status = document.createElement('small');
       name.textContent = s.label; name.title = s.label; status.textContent = state.selected.has(s.key) ? '已显示' : '未勾选'; description.append(name, status);
       const select = document.createElement('select'); select.className = 'select-control'; select.setAttribute('aria-label', `${s.label} 坐标系`);
-      const choices = [{ id: '', label: `自动匹配（${s.range?.label || '自动'}组）` }, ...C.AXIS_GROUPS.map(group => ({ id: group.id, label: `${group.label}组 · ${C.axisRegionLabel(group, state.axisRegions)}` }))];
+      const automatic = C.AXIS_GROUPS.find(group => group.id === (s.range?.id || 'auto'));
+      const choices = [{ id: '', label: `自动匹配（${C.axisGroupLabel(automatic, state.axisRegions)}）` }, ...C.AXIS_GROUPS.map(group => ({ id: group.id, label: C.axisGroupLabel(group, state.axisRegions) }))];
       select.replaceChildren(...choices.map(choice => Object.assign(document.createElement('option'), { value: choice.id, textContent: choice.label })));
       select.value = axisAssignmentDraft[s.key] || '';
       select.onchange = () => { if (select.value) axisAssignmentDraft[s.key] = select.value; else delete axisAssignmentDraft[s.key]; };
@@ -307,17 +312,17 @@
     const fragment = document.createDocumentFragment();
     regionEditors = C.AXIS_GROUPS.map(group => {
       const row = document.createElement('fieldset'); row.className = 'axis-editor';
-      const legend = document.createElement('legend'); legend.textContent = `${group.label}组`;
+      const legend = document.createElement('legend'); legend.textContent = C.axisGroupLabel(group, state.axisRegions);
       const fields = document.createElement('div'); fields.className = 'axis-fields';
       const editor = { group }, region = C.axisRegionFor(group, state.axisRegions);
       for (const [key, label] of [['start', '起始比例 (%)'], ['end', '终止比例 (%)']]) {
         const field = document.createElement('label'), input = document.createElement('input');
-        input.type = 'number'; input.min = '0'; input.max = '100'; input.step = 'any'; input.value = String(region[key]);
-        input.setAttribute('aria-label', `${group.label}组 ${label}`); input.setAttribute('aria-describedby', 'axis-region-error');
+        input.id = `axis-region-${key}-${group.id}`; input.type = 'number'; input.min = '0'; input.max = '100'; input.step = 'any'; input.value = String(region[key]);
+        input.setAttribute('aria-label', `${C.axisGroupLabel(group)} ${label}`); input.setAttribute('aria-describedby', 'axis-region-error');
         input.oninput = clearRegionError; field.append(label, input); fields.append(field); editor[key] = input;
       }
       const reset = document.createElement('button'); reset.type = 'button'; reset.textContent = '恢复默认';
-      reset.setAttribute('aria-label', `${group.label}组 恢复默认`);
+      reset.setAttribute('aria-label', `${C.axisGroupLabel(group)} 恢复默认`);
       reset.onclick = () => { resetRegionEditor(editor); clearRegionError(); };
       fields.append(reset); row.append(legend, fields); fragment.append(row); return editor;
     });
@@ -330,7 +335,7 @@
       const { group } = editor, start = C.numeric(editor.start.value), end = C.numeric(editor.end.value);
       try { C.validateAxisRegions({ [group.id]: { start, end } }); }
       catch (error) {
-        $('axis-region-error').textContent = `${group.label}组：${error.message}`;
+        $('axis-region-error').textContent = `${C.axisGroupLabel(group)}：${error.message}`;
         editor.start.setAttribute('aria-invalid', 'true'); editor.end.setAttribute('aria-invalid', 'true');
         (start === null || start < 0 || start >= end ? editor.start : editor.end).focus(); return;
       }
@@ -373,6 +378,8 @@
     panel.classList.toggle('interval-collapsed', collapsed); $('interval-results-content').hidden = collapsed;
     toggle.textContent = collapsed ? '统计' : '收起'; toggle.title = collapsed ? '展开区间统计' : '收起区间统计';
     toggle.setAttribute('aria-label', toggle.title); toggle.setAttribute('aria-expanded', String(!collapsed));
+    $('interval-copy').hidden = collapsed;
+    $('interval-copy').disabled = intervalCopyPending || !interval.enabled || !state.data || !interval.bounds;
     grip.hidden = collapsed || (window.innerWidth || 1280) <= 1100;
     if (intervalLayout.width !== null) panel.style.width = `${intervalLayout.width}px`;
     grip.setAttribute('aria-valuemin', min); grip.setAttribute('aria-valuemax', max);
@@ -442,12 +449,42 @@
   }
   function appendIntervalTime(cell, x) {
     const value = intervalTime(x), parts = state.data.kind === 'time' && /^(\d{4}-\d{2}-\d{2}) (.+)$/.exec(value);
+    cell.setAttribute('data-copy-value', value);
     if (parts) {
       const date = document.createElement('span'), clock = document.createElement('span');
       date.className = 'interval-date'; date.textContent = parts[1]; clock.className = 'interval-clock'; clock.textContent = parts[2];
       cell.append(date, document.createTextNode('\n'), clock);
     } else cell.textContent = value;
     cell.title = value;
+  }
+  function copyTextFallback(text) {
+    const focused = document.activeElement, input = document.createElement('textarea');
+    input.value = text; input.readOnly = true; input.tabIndex = -1; input.setAttribute('aria-hidden', 'true');
+    input.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0'; document.body.append(input);
+    try {
+      input.select();
+      if (!document.execCommand?.('copy')) throw new Error('浏览器未允许写入剪贴板');
+    } finally { input.remove(); focused?.focus?.({ preventScroll: true }); }
+  }
+  async function copyIntervalTable() {
+    if (intervalCopyPending || !interval.enabled || !state.data || !interval.bounds || intervalLayout.collapsed) return;
+    // Capture every row, including scrolled-out rows, before the asynchronous clipboard call.
+    renderIntervalResults();
+    const rows = [...Array.from($('interval-table-head').children), ...Array.from($('interval-table-body').children)];
+    const cellText = cell => {
+      const value = cell.getAttribute('data-copy-value') ?? cell.textContent;
+      return /[\t\r\n"]/.test(value) ? '"' + value.replace(/"/g, '""') + '"' : value;
+    };
+    const text = rows.map(row => Array.from(row.children, cellText).join('\t')).join('\r\n');
+    intervalCopyPending = true; syncIntervalPanel();
+    try {
+      if (window.navigator?.clipboard?.writeText) {
+        try { await window.navigator.clipboard.writeText(text); }
+        catch { copyTextFallback(text); }
+      } else copyTextFallback(text);
+      notify('区间统计表已复制，可直接粘贴到 Excel。');
+    } catch (error) { notify(`复制失败：${error.message}。请允许剪贴板访问，或手动选择表格复制。`, true); }
+    finally { intervalCopyPending = false; syncIntervalPanel(); }
   }
   function renderIntervalResults() {
     const metrics = Object.keys(INTERVAL_METRICS).filter(key => interval.metrics.has(key));
@@ -603,18 +640,26 @@
     }
     const { data } = state, series = selectedSeries();
     const axes = C.axesFor(series, state.axisLimits, state.axisAssignments, state.axisRegions); state.axes = axes; $('axis-settings').disabled = !axes.length; $('axis-legend').hidden = !axes.length;
-    const leftCount = Math.ceil(axes.length / 2), rightCount = Math.floor(axes.length / 2);
-    const grid = { top: 32, bottom: 66, left: 58 + Math.max(0, leftCount - 1) * 69, right: 28 + rightCount * 66 };
+    // Share a column only with separated bands; touching bands would overlap boundary labels.
+    const lanes = { L: [], R: [] }, placements = axes.map(axis => {
+      const columns = lanes[axis.side], overlaps = band => axis.band[0] <= band[1] && band[0] <= axis.band[1];
+      let lane = columns.findIndex(bands => !bands.some(overlaps));
+      if (lane < 0) { lane = columns.length; columns.push([]); }
+      columns[lane].push(axis.band); return lane;
+    });
+    const leftCount = lanes.L.length, rightCount = lanes.R.length;
+    const grid = { top: 32 + Math.max(0, leftCount - 1, rightCount - 1) * 14, bottom: 66, left: 58 + Math.max(0, leftCount - 1) * 69, right: 28 + rightCount * 66 };
+    $('plot-wrap').style.minWidth = `${Math.max(620, grid.left + grid.right + 300)}px`;
     $('chart-empty').hidden = series.length > 0 && axes.length > 0;
     $('chart-empty').textContent = series.length ? '所选序列没有有效数值' : '勾选左侧序列，开始查看曲线';
     const legend = document.createDocumentFragment();
     const caption = document.createElement('span'); caption.className = 'axis-caption'; caption.textContent = '纵轴范围'; legend.append(caption);
     axes.forEach((a, i) => {
       const tag = document.createElement('button'); tag.type = 'button'; tag.className = 'axis-tag';
-      tag.title = `${a.groupLabel}组 · ${a.region}；点击调整上下限`; tag.setAttribute('aria-label', `${axisPosition(i)}，${tag.title}，当前 ${a.label}${a.manual ? '，手动' : '，自动'}`);
+      tag.title = `${C.axisGroupLabel(a, state.axisRegions)}；点击调整上下限`; tag.setAttribute('aria-label', `${axisPosition(i)}，${tag.title}，当前 ${a.label}${a.manual ? '，手动' : '，自动'}`);
       tag.onclick = () => openAxisSettings(a.id);
       const dot = document.createElement('i'); dot.style.background = a.color;
-      tag.append(dot, document.createTextNode(`${axisPosition(i)} ${a.groupLabel}组：${a.label}${a.manual ? ' · 手动' : ''}`)); legend.append(tag);
+      tag.append(dot, document.createTextNode(`${C.axisGroupLabel(a, state.axisRegions)}：${a.label}${a.manual ? ' · 手动' : ''}`)); legend.append(tag);
     });
     $('axis-legend').replaceChildren(legend);
     const allAxes = axes.length ? axes : [{ ...C.RANGES[0], id: 'empty', band: [0, 1] }];
@@ -625,8 +670,8 @@
         axisLine: { lineStyle: { color: '#dfe5ef' } }, axisTick: { show: false }, splitLine: { show: true, lineStyle: { color: '#f1f3f8', type: 'dashed' } },
         axisLabel: { color: '#929caf', fontSize: 11, margin: 13, hideOverlap: true, ...(data.kind === 'time' ? { formatter: value => C.formatTime(value, data.domain[1] - data.domain[0] < 86400000) } : {}) },
         axisPointer: { show: false } },
-      yAxis: allAxes.map((a, i) => ({ type: 'value', min: a.min, max: a.max, name: a.label, band: a.band || [0, 1], nameLocation: 'end', nameGap: 18,
-        nameTextStyle: { color: a.color, fontSize: 10 }, position: i % 2 === 0 ? 'left' : 'right', offset: Math.floor(i / 2) * 69, splitNumber: 5,
+      yAxis: allAxes.map((a, i) => ({ type: 'value', min: a.min, max: a.max, name: `${a.label} · ${a.side}`, band: a.band || [0, 1], nameLocation: 'end', nameGap: 15 + (placements[i] || 0) * 14,
+        nameTextStyle: { color: a.color, fontSize: 10 }, position: a.side === 'L' ? 'left' : 'right', offset: (placements[i] || 0) * 69, splitNumber: 5,
         axisLine: { show: true, lineStyle: { color: '#e0e5ef' } }, axisTick: { show: false },
         axisLabel: { color: a.color, fontSize: 11, formatter: value => C.formatNumber(value) },
         splitLine: { show: i === 0, lineStyle: { color: '#edf0f6', type: 'dashed' } } })),
@@ -646,6 +691,8 @@
   }
   function updateSummary() {
     const d = state.data;
+    const filename = d ? state.filename : '';
+    $('current-file').textContent = filename; $('current-file').title = filename; $('current-file').hidden = !filename;
     if (!d) {
       $('chart-subtitle').textContent = '等待上传或粘贴数据';
       $('time-summary').textContent = '暂无数据';
@@ -686,7 +733,7 @@
       state.axisLimits = C.validateAxisLimits(base.axisLimits); state.axisRegions = C.validateAxisRegions(base.axisRegions);
       state.headerRule = C.validateHeaderRule(base.headerRule); state.averageDecimals = base.averageDecimals;
     }
-    hover.following = false; hover.labels = true;
+    hover.following = hover.crosshair = hover.labels = true;
     for (const id of ['series-search', 'data-input', 'paste-input']) $(id).value = '';
     $('config-name').value = state.configNames[state.configType];
     $('time-mode').value = $('paste-time-mode').value = state.lastMode;
@@ -941,23 +988,33 @@
   function insidePlot(event) {
     return state.axes.length > 0 && !$('view-panel').hidden && chart.containPixel({ gridIndex: 0 }, [event.offsetX, event.offsetY]);
   }
-  function captureHover(event) {
-    if (!insidePlot(event)) return;
+  function hoverPointAt(event) {
     const data = state.data;
     const x = chart.convertFromPixel({ xAxisIndex: 0 }, event.offsetX);
     const index = data.kind === 'category' ? Math.max(0, Math.min(data.rows.length - 1, Math.round(x))) : C.nearest(data.rows, x);
     const { top, bottom } = state.plot;
-    hover.point = { data, index, yRatio: (event.offsetY - top) / Math.max(1, chart.getHeight() - top - bottom) };
+    return { data, index, yRatio: (event.offsetY - top) / Math.max(1, chart.getHeight() - top - bottom) };
+  }
+  function captureHover(event) {
+    if (!insidePlot(event)) return;
+    hover.point = hoverPointAt(event);
     refreshHover();
   }
   function refreshHover() {
+    if (!state.data || !state.axes.length || $('view-panel').hidden) return hideHover();
+    if (!hover.point || hover.point.data !== state.data) {
+      const { left, right, top, bottom } = state.plot;
+      hover.point = hoverPointAt({ offsetX: (left + chart.getWidth() - right) / 2, offsetY: (top + chart.getHeight() - bottom) / 2 });
+    }
     const point = hover.point;
-    if (!point || point.data !== state.data || !state.axes.length || $('view-panel').hidden) return hideHover();
     const data = state.data, row = data.rows[point.index];
     const pixelX = chart.convertToPixel({ xAxisIndex: 0 }, data.kind === 'category' ? point.index : row.x);
     const { top, bottom, left, right } = state.plot, height = chart.getHeight(), width = chart.getWidth();
     if (!Number.isFinite(pixelX) || height <= top + bottom || pixelX < left - 1 || pixelX > width - right + 1) return hideHover();
     const line = $('cursor-line'); line.hidden = false; line.style.cssText = `left:${pixelX}px;top:${top}px;height:${height - top - bottom}px`;
+    const pixelY = top + point.yRatio * (height - top - bottom), horizontal = $('cursor-horizontal');
+    horizontal.hidden = !hover.crosshair;
+    horizontal.style.cssText = `left:${left}px;top:${pixelY}px;width:${width - left - right}px`;
     const label = $('cursor-label'), card = $('hover-card');
     label.hidden = card.hidden = !hover.labels;
     if (!hover.labels) return;
@@ -966,7 +1023,6 @@
     const selected = selectedSeries();
     card.innerHTML = `<div class="hover-time">${escapeHTML(timeText(row))} <span style="font-weight:400;color:#909aaa">· 第 ${row.sourceRow} 行</span></div>` + selected.map(s => `<div class="hover-row"><span class="swatch" style="background:${s.color}"></span><span class="hover-name">${escapeHTML(s.label)}</span><strong>${C.formatNumber(row.values[data.series.indexOf(s)])}</strong></div>`).join('');
     // Keep the saved data point anchored when resizing or changing the view.
-    const pixelY = top + point.yRatio * (height - top - bottom);
     const cardWidth = card.offsetWidth;
     card.style.left = `${pixelX + cardWidth + 20 < width ? pixelX + 18 : Math.max(8, pixelX - cardWidth - 18)}px`;
     card.style.top = `${Math.max(6, Math.min(pixelY - 24, height - card.offsetHeight - 8))}px`;
@@ -996,6 +1052,17 @@
     if (hover.following) captureHover(position);
     updateHoverStatus();
   });
+  $('plot-wrap').addEventListener('mousedown', event => {
+    const position = plotPointer(event);
+    if (!event.ctrlKey || event.button !== 1 || !insidePlot(position)) return;
+    event.preventDefault(); hover.crosshair = !hover.crosshair;
+    if (hover.crosshair && hover.following) captureHover(position);
+    else refreshHover();
+    updateHoverStatus();
+  });
+  $('plot-wrap').addEventListener('auxclick', event => {
+    if (event.ctrlKey && event.button === 1 && insidePlot(plotPointer(event))) event.preventDefault();
+  });
   $('plot-wrap').addEventListener('contextmenu', event => {
     if (!event.ctrlKey || !insidePlot(plotPointer(event))) return;
     event.preventDefault(); hover.labels = !hover.labels; refreshHover(); updateHoverStatus();
@@ -1003,6 +1070,7 @@
   chart.on('datazoom', event => { const z = event.batch?.[0] || event; state.zoom = [z.start ?? state.zoom[0], z.end ?? state.zoom[1]]; cancelHoverMove(); refreshHover(); refreshInterval(); });
   new ResizeObserver(() => { if (!$('view-panel').hidden) resizeIntervalChart(); }).observe($('chart'));
   $('interval-panel-toggle').onclick = () => { intervalLayout.collapsed = !intervalLayout.collapsed; renderIntervalResults(); resizeIntervalChart(); };
+  $('interval-copy').onclick = copyIntervalTable;
   bindIntervalResize($('interval-panel-resizer'), {
     direction: -1, limits: intervalPanelLimits,
     get: () => $('interval-results').getBoundingClientRect().width || intervalLayout.width || Math.min(600, ($('chart-body').clientWidth || chart.getWidth()) * .38),

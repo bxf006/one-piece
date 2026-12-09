@@ -29,8 +29,8 @@ async function setup(configs = [], lastConfigName = '', options = {}) {
     try { data = JSON.parse(text); } catch { return { ...response, text: async () => text }; }
     return { ...response, text: async () => JSON.stringify(Array.isArray(data) ? { ...documents[type], configs: data } : data) };
   };
-  let focused;
-  const downloads = [], downloadNames = [];
+  let focused, selectedCopyText;
+  const downloads = [], downloadNames = [], clipboardWrites = [], fallbackWrites = [];
   const idb = Object.hasOwn(options, 'indexedDB') ? options.indexedDB : new IDBFactory();
   const repository = appStore.create(idb);
   if (configs.length) {
@@ -60,6 +60,7 @@ async function setup(configs = [], lastConfigName = '', options = {}) {
     get options() { return this.children; }
     cloneNode() { return Object.assign(new Element(this.tagName), { value: this.value, text: this.text, selected: this.selected }); }
     focus() { focused = this; }
+    select() { selectedCopyText = this.value; }
     showModal() { this.open = true; }
     close() { this.open = false; }
     click() { if(this.download) downloadNames.push(this.download); return this.onclick?.(); }
@@ -87,7 +88,8 @@ async function setup(configs = [], lastConfigName = '', options = {}) {
   const context = {
     CurveCore: appCore, SheetReader: S, JSZip: {}, CurvePlot: { init: () => chart },
     CurveConfigStore: { ...appStore, create: () => store }, indexedDB: idb, location: { protocol: options.protocol || 'https:' }, fetch: fetchCloud, AbortController,
-    document: { body: new Element('body'), getElementById: id => elements.get(id) || null, createElement: tag => new Element(tag), createDocumentFragment: () => new Element('fragment'), createTextNode: text => ({ textContent: String(text) }) },
+    document: { body: new Element('body'), get activeElement() { return focused; }, getElementById: id => elements.get(id) || null, createElement: tag => new Element(tag), createDocumentFragment: () => new Element('fragment'), createTextNode: text => ({ textContent: String(text) }), execCommand(command) { assert.equal(command, 'copy'); if (!options.copyFallback) return false; fallbackWrites.push(selectedCopyText); return true; } },
+    navigator: options.clipboard === false ? {} : { clipboard: { async writeText(text) { if (options.clipboardError) throw new Error('denied'); await options.clipboardWrite?.(text); clipboardWrites.push(text); } } },
     console: { error: (...args) => errors.push(args) },
     Blob, URL: { createObjectURL(blob) { downloads.push(blob); return 'blob:test'; }, revokeObjectURL() {} },
     ResizeObserver: class { constructor(callback) { onResize = callback; } observe() {} },
@@ -98,7 +100,7 @@ async function setup(configs = [], lastConfigName = '', options = {}) {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/app.js'), 'utf8'), context, { filename: 'app.js' });
   await context.CurveAppReady;
   const enter = text => { get('paste-input').value = text; get('paste-input').oninput(); };
-  return { get, chart, enter, errors, windowEvents, downloads, downloadNames, repository, store, idb, core: appCore, savedConfigs: () => structuredClone(cached.configs), lastConfig: () => cached.last.selection?.name || '', lastConfigs: () => Object.fromEntries(C.CONFIG_TYPES.map(type=>[type,cached.last[type]?.name || ''])), choices: () => structuredClone(cached.last), removeElement: id => elements.delete(id), focused: () => focused,
+  return { get, chart, enter, errors, windowEvents, downloads, downloadNames, clipboardWrites, fallbackWrites, repository, store, idb, core: appCore, savedConfigs: () => structuredClone(cached.configs), lastConfig: () => cached.last.selection?.name || '', lastConfigs: () => Object.fromEntries(C.CONFIG_TYPES.map(type=>[type,cached.last[type]?.name || ''])), choices: () => structuredClone(cached.last), removeElement: id => elements.delete(id), focused: () => focused,
     resize: () => onResize(), deferFrames: value => { deferFrames = value; }, flushFrames() { const callbacks = [...frames.values()]; frames.clear(); callbacks.forEach(callback => callback()); } };
 }
 
@@ -693,16 +695,16 @@ test('clear data removes curves, paste, ranges and queued hover while keeping sa
   const base = baseProfile('基础', { axisLimits: { thermal: { min: -25, max: 50 } } });
   const app = await setup([config,base], {selection:'温度',base:'基础'}), { get, chart, enter } = app;
   enter('时间\t温度\n0\t20\n10\t30\n20\t40'); await get('paste-load').onclick();
-  get('axis-settings').onclick(); axisInput(get, '左1', '上限', 70); applyAxes(get);
-  mouse(get, 'click', 400, 150, { ctrlKey: true });
+  get('axis-settings').onclick(); axisInput(get, '右1', '上限', 70); applyAxes(get);
+  mouse(get, 'mousemove', 400, 150);
   app.deferFrames(true); mouse(get, 'mousemove', 700);
   get('clear-data').onclick(); app.flushFrames(); app.deferFrames(false);
   assert.equal(chart.option, null); assert.equal(get('selection-count').textContent, '0 / 0');
   assert.equal(get('paste-input').value, ''); assert.equal(get('paste-preview').hidden, true); assert.equal(get('paste-preview-table').children.length, 0);
-  for (const id of ['cursor-line', 'cursor-label', 'hover-card']) assert.equal(get(id).hidden, true);
+  for (const id of ['cursor-line', 'cursor-horizontal', 'cursor-label', 'hover-card']) assert.equal(get(id).hidden, true);
   assert.equal(get('hover-card').innerHTML, ''); assert.equal(get('axis-legend').children.length, 0);
   assert.equal(get('sheet-select').children.length, 0); assert.equal(get('data-notice').hidden, true);
-  assert.equal(get('clear-data').disabled, true); assert.match(get('hover-status').textContent, /跟随：关/);
+  assert.equal(get('clear-data').disabled, true); assert.match(get('hover-status').textContent, /跟随：开 · 十字线：开/);
   assert.deepEqual(app.savedConfigs(), [C.validateProfile(config),base]); assert.equal(app.lastConfig(), '温度');
   await get('data-input').onchange({ target: { files: [dataFile('again.csv', '时间,温度\n2,35\n1,25')] } });
   assert.equal(chart.option.series[0].name, '温度'); assert.equal(chart.option.yAxis[0].max, 50);
@@ -762,27 +764,26 @@ async function hoverData(app) {
   app.get('select-all').onclick();
 }
 
-test('Ctrl-left toggles following while plain moves, clicks and out-of-plot shortcuts do not', async () => {
+test('following starts enabled, ordinary moves track data and Ctrl-left freezes and resumes the retained cursor', async () => {
   const app = await setup(), { get } = app;
   assert.equal(mouse(get, 'click', 100, 150, { ctrlKey: true }), false);
   await hoverData(app);
+  assert.equal(get('cursor-line').hidden, false); assert.equal(get('cursor-label').textContent, '10');
   mouse(get, 'mousemove', 700); mouse(get, 'click', 700);
-  assert.equal(get('cursor-line').hidden, true);
+  assert.equal(get('cursor-line').hidden, false); assert.equal(get('cursor-label').textContent, '20');
   assert.equal(mouse(get, 'click', 10, 150, { ctrlKey: true }), false);
   assert.equal(mouse(get, 'click', 100, 150, { ctrlKey: true }), true);
-  assert.equal(get('cursor-line').hidden, false); assert.equal(get('cursor-label').textContent, '0');
-  assert.match(get('hover-status').textContent, /跟随：开/);
-  mouse(get, 'mousemove', 700); assert.equal(get('cursor-label').textContent, '20');
   const fixed = get('cursor-line').style.cssText;
-  mouse(get, 'click', 700, 150, { ctrlKey: true }); mouse(get, 'mousemove', 100);
+  mouse(get, 'mousemove', 100);
   assert.equal(get('cursor-line').style.cssText, fixed); assert.equal(get('cursor-label').textContent, '20');
   assert.match(get('hover-status').textContent, /跟随：关/);
   mouse(get, 'click', 100, 150, { ctrlKey: true }); assert.equal(get('cursor-label').textContent, '0');
+  assert.match(get('hover-status').textContent, /跟随：开/);
 });
 
 test('leaving the plot keeps markers; Ctrl-right only toggles labels and keeps the dashed line', async () => {
   const app = await setup(), { get } = app; await hoverData(app);
-  mouse(get, 'click', 400, 150, { ctrlKey: true });
+  mouse(get, 'mousemove', 400, 150);
   const fixed = get('cursor-line').style.cssText, html = get('hover-card').innerHTML;
   mouse(get, 'mousemove', 5); mouse(get, 'mousemove', 400, 480); mouse(get, 'mouseleave');
   assert.equal(get('cursor-line').style.cssText, fixed);
@@ -806,7 +807,7 @@ test('leaving the plot keeps markers; Ctrl-right only toggles labels and keeps t
 
 test('queued moves cannot revive a stopped cursor or markers from previous data', async () => {
   const app = await setup(), { get } = app; await hoverData(app);
-  mouse(get, 'click', 100, 150, { ctrlKey: true });
+  mouse(get, 'mousemove', 100, 150);
   app.deferFrames(true);
   mouse(get, 'mousemove', 400); mouse(get, 'mousemove', 5); mouse(get, 'mouseleave'); app.flushFrames();
   assert.equal(get('cursor-label').textContent, '10'); assert.equal(get('hover-card').hidden, false);
@@ -817,17 +818,18 @@ test('queued moves cannot revive a stopped cursor or markers from previous data'
   await get('data-input').onchange({ target: { files: [dataFile('new.csv', '时间,值\n100,2\n200,3')] } });
   get('select-all').onclick();
   app.flushFrames();
-  assert.equal(get('cursor-line').hidden, true); assert.equal(get('cursor-label').hidden, true); assert.equal(get('hover-card').hidden, true);
+  assert.equal(get('cursor-line').hidden, false); assert.equal(get('cursor-horizontal').hidden, false);
+  assert.equal(get('cursor-label').textContent, '100'); assert.match(get('hover-card').innerHTML, /第 2 行/);
   mouse(get, 'mousemove', 700); assert.equal(get('cursor-label').textContent, '200');
 });
 
 test('a fixed marker stays anchored through resizing, axis changes, tabs and time zoom', async () => {
   const app = await setup(), { get, chart } = app; await hoverData(app);
-  mouse(get, 'click', 400, 150, { ctrlKey: true }); mouse(get, 'click', 400, 150, { ctrlKey: true });
+  mouse(get, 'mousemove', 400, 150); mouse(get, 'click', 400, 150, { ctrlKey: true });
   const firstPosition = get('cursor-line').style.cssText;
   chart.width = 1000; app.resize();
   assert.notEqual(get('cursor-line').style.cssText, firstPosition); assert.equal(get('cursor-label').textContent, '10');
-  get('axis-settings').onclick(); axisInput(get, '左1', '下限', -20); applyAxes(get);
+  get('axis-settings').onclick(); axisInput(get, '右1', '下限', -20); applyAxes(get);
   assert.equal(get('cursor-line').hidden, false); assert.equal(get('cursor-label').textContent, '10');
   get('tab-paste').onclick(); assert.equal(get('cursor-line').hidden, true);
   get('tab-view').onclick(); assert.equal(get('cursor-line').hidden, false);
@@ -840,7 +842,7 @@ test('a fixed marker stays anchored through resizing, axis changes, tabs and tim
 
 test('collapsing the sidebar resizes the plot and preserves data, selection and fixed labels', async () => {
   const app = await setup(), { get, chart, focused } = app; await hoverData(app);
-  mouse(get, 'click', 400, 150, { ctrlKey: true }); mouse(get, 'click', 400, 150, { ctrlKey: true });
+  mouse(get, 'mousemove', 400, 150); mouse(get, 'click', 400, 150, { ctrlKey: true });
   const original = chart.option, selected = get('selection-count').textContent, sizeCount = chart.resizeCount;
   assert.equal(get('series-sidebar').hidden, false);
   get('toggle-sidebar').onclick();
@@ -877,8 +879,7 @@ function curveAxis(get, name, value) {
 const applyCurveAxes = get => get('series-axis-form').onsubmit({ preventDefault() {} });
 
 function regionInput(get, id, key, value) {
-  const group = C.AXIS_GROUPS.find(g => g.id === id), label = key === 'start' ? '起始比例 (%)' : '终止比例 (%)';
-  const input = findChild(get('axis-region-fields'), node => node.attributes?.['aria-label'] === `${group.label}组 ${label}`);
+  const input = findChild(get('axis-region-fields'), node => node.id === `axis-region-${key}-${id}`);
   assert.ok(input, `${id} ${key} region input exists`);
   if (value !== undefined) { input.value = String(value); input.oninput(); }
   return input;
@@ -891,9 +892,9 @@ test('config region settings apply to each group while preserving limits, select
   enter('时间\t压力\t温度\t电压\n0\t1\t-20\t226\n10\t3\t30\t320'); await get('paste-load').onclick(); get('select-all').onclick();
   get('axis-settings').onclick(); axisInput(get, '左1', '下限', 0.5); axisInput(get, '左1', '上限', 4.5); applyAxes(get);
   chart.handlers.datazoom({ start: 20, end: 70 });
-  mouse(get, 'click', 400, 150, { ctrlKey: true }); mouse(get, 'click', 400, 150, { ctrlKey: true });
+  mouse(get, 'mousemove', 400, 150); mouse(get, 'click', 400, 150, { ctrlKey: true });
   const original = chart.option, marker = get('cursor-label').textContent;
-  get('axis-region-settings').onclick(); assert.equal(get('axis-region-fields').children.length, 5);
+  get('axis-region-settings').onclick(); assert.equal(get('axis-region-fields').children.length, 8);
   regionInput(get, 'small', 'start', 70); regionInput(get, 'thermal', 'start', 25.5); regionInput(get, 'thermal', 'end', 75.5);
   regionInput(get, 'medium', 'start', 5); regionInput(get, 'medium', 'end', 20); regionInput(get, 'auto', 'end', 85);
   applyRegions(get);
@@ -924,7 +925,7 @@ test('invalid region percentages and cancelled reset drafts leave the chart unch
   const customized = chart.option;
   get('axis-region-settings').onclick(); get('axis-region-reset-all').onclick(); get('axis-region-cancel').onclick(); assert.equal(chart.option, customized);
   get('axis-region-settings').onclick();
-  findChild(get('axis-region-fields'), node => node.attributes?.['aria-label'] === `${C.RANGES[1].label}组 恢复默认`).onclick(); applyRegions(get);
+  findChild(get('axis-region-fields'), node => node.attributes?.['aria-label'] === `${C.axisGroupLabel(C.RANGES[1])} 恢复默认`).onclick(); applyRegions(get);
   assert.deepEqual(Array.from(chart.option.yAxis[0].band), [0.25, 0.8]);
   get('axis-region-settings').onclick(); assert.equal(regionInput(get, 'small', 'start').value, '65');
   get('axis-region-reset-all').onclick(); applyRegions(get); get('axis-region-settings').onclick();
@@ -965,7 +966,7 @@ test('loaded axes use data extrema and requested bands; manual curve assignments
   enter('时间\t压力\t温度\t电压\t转速\t超范围\n2\t1.4\t-18.9\t226\t2100\t-80\n0\t1.6\t43\t320\t3500\t-60');
   await get('paste-load').onclick(); get('select-all').onclick();
   assert.deepEqual(Array.from(chart.option.yAxis, a => [a.min, a.max, Array.from(a.band)]), [
-    [1, 2, [0.8, 1]], [-22, 47, [0.25, 0.8]], [221, 325, [0, 0.25]], [2030, 3570, [0, 1]], [-81, -59, [0, 1]]
+    [1, 2, [0.8, 1]], [-22, 47, [0.25, 0.8]], [221, 325, [0, 0.25]], [2030, 3570, [0, 0.25]], [-81, -59, [0, 1]]
   ]);
   const values = JSON.stringify(chart.option.series.map(s => s.data));
   chart.handlers.datazoom({ start: 20, end: 70 });
@@ -977,7 +978,7 @@ test('loaded axes use data extrema and requested bands; manual curve assignments
   assert.equal(JSON.stringify(chart.option.series.map(s => s.data)), values);
   assert.equal(get('selection-count').textContent, '5 / 5');
   assert.equal(chart.option.dataZoom[0].start, 20); assert.equal(chart.option.dataZoom[0].end, 70);
-  get('axis-settings').onclick(); axisInput(get, '右1', '下限', 100); axisInput(get, '右1', '上限', 250); applyAxes(get);
+  get('axis-settings').onclick(); axisInput(get, '左1', '下限', 100); axisInput(get, '左1', '上限', 250); applyAxes(get);
   assert.deepEqual([chart.option.yAxis[1].min, chart.option.yAxis[1].max, Array.from(chart.option.yAxis[1].band)], [100, 250, [0, 0.25]]);
 });
 
@@ -1089,7 +1090,7 @@ test('axis dialog applies independent bounds without changing data, selection or
   get('axis-settings').onclick();
   assert.equal(get('axis-dialog').open, true);
   axisInput(get, '左1', '下限', -0.5); axisInput(get, '左1', '上限', 2.5);
-  axisInput(get, '左2', '下限', 15000); axisInput(get, '左2', '上限', 22000);
+  axisInput(get, '右2', '下限', 15000); axisInput(get, '右2', '上限', 22000);
   applyAxes(get);
   assert.equal(get('axis-dialog').open, false);
   assert.equal(chart.option.yAxis[0].min, -0.5); assert.equal(chart.option.yAxis[0].max, 2.5);
@@ -1146,7 +1147,7 @@ test('manual ranges survive base export, import and reload and a default base re
   const app = await setup([legacy,baseProfile('默认基础')]), { get, chart, enter } = app;
   enter('时间\t温度\n0\t-20\n1\t30'); await get('paste-load').onclick();
   get('select-all').onclick();
-  get('axis-settings').onclick(); axisInput(get, '左1', '下限', -25.5); axisInput(get, '左1', '上限', 40.25); applyAxes(get);
+  get('axis-settings').onclick(); axisInput(get, '右1', '下限', -25.5); axisInput(get, '右1', '上限', 40.25); applyAxes(get);
   await saveCategory(app, 'selection', '温度选择');
   const saved = await saveCategory(app, 'base', '手动范围');
   assert.deepEqual(saved.axisLimits, { thermal: { min: -25.5, max: 40.25 } });
@@ -1170,6 +1171,7 @@ test('manual ranges survive base export, import and reload and a default base re
 
 test('file upload loads CSV, JSON and TXT into the chart and rejects unsupported file extensions', async () => {
   const { get, chart } = await setup();
+  assert.equal(get('current-file').hidden, true);
   for (const file of [dataFile('test.csv', '时间,值\n0,2\n1,3'), dataFile('test.txt', '时间\t值\n0\t2\n1\t3'), dataFile('test.json', '[{"time":0,"value":2},{"time":1,"value":3}]')]) {
     get('tab-paste').onclick();
     await get('data-input').onchange({ target: { files: [file] } });
@@ -1179,11 +1181,14 @@ test('file upload loads CSV, JSON and TXT into the chart and rejects unsupported
     assert.equal(get('view-panel').hidden, false);
     assert.equal(chart.option.series[0].data[1][1], 3);
     assert.equal(get('data-input').value, '');
+    assert.equal(get('current-file').textContent, file.name); assert.equal(get('current-file').title, file.name); assert.equal(get('current-file').hidden, false);
   }
   const original = chart.option;
   await get('data-input').onchange({ target: { files: [dataFile('file.pdf', 'anything')] } });
   assert.equal(chart.option, original);
+  assert.equal(get('current-file').textContent, 'test.json');
   assert.match(get('toast').textContent, /支持 Excel、CSV、JSON、TXT/);
+  get('clear-data').onclick(); assert.equal(get('current-file').hidden, true); assert.equal(get('current-file').textContent, '');
 });
 
 test('JSON configuration uploads and drops keep the current chart while data JSON draws curves', async () => {
@@ -1293,4 +1298,133 @@ test('table columns resize independently and retain widths when cursors move, me
   intervalKey(get,'start','End');assert.equal(get('interval-table-columns').children[1].style.width,'170px');checkInterval(get,'mean',false);checkInterval(get,'mean');assert.equal(get('interval-table-columns').children[1].style.width,'170px');
   columnGrip(3).onkeydown({key:'ArrowRight',preventDefault(){},stopPropagation(){}});assert.equal(get('interval-table-columns').children[3].style.width,'100px');
   columnGrip(1).onkeydown({key:'Home',preventDefault(){},stopPropagation(){}});assert.equal(get('interval-table-columns').children[1].style.width,'48px');get('interval-panel-toggle').onclick();get('interval-panel-toggle').onclick();assert.equal(get('interval-table-columns').children[1].style.width,'48px');assert.equal(get('interval-table-columns').children[3].style.width,'100px');
+});
+
+
+test('COPY includes all table rows, selected columns, single-cell timestamps and displayed precision', async () => {
+  let finishCopy;
+  const app = await setup([], '', { clipboardWrite: () => new Promise(resolve => { finishCopy = resolve; }) });
+  const { get, enter } = app;
+  assert.equal(get('interval-copy').disabled, true);
+  enter('时间\t"温度""测点"\t缺失序列\n2026-12-09 08:00:00\t999\t5\n2026-12-09 08:01:00\t1.23456\t\n2026-12-09 08:02:00\t2.34567\t\n2026-12-09 08:03:00\t3.45678\t\n2026-12-09 08:04:00\t9999\t');
+  await get('paste-load').onclick(); get('select-all').onclick(); checkInterval(get, 'enabled');
+  for (const metric of ['max', 'min', 'mean']) checkInterval(get, metric);
+  assert.equal(get('interval-copy').disabled, false);
+  const copying = get('interval-copy').onclick();
+  assert.equal(get('interval-copy').disabled, true);
+  await get('interval-copy').onclick(); assert.equal(app.clipboardWrites.length, 0);
+  finishCopy(); await copying;
+  assert.equal(get('interval-copy').disabled, false);
+  assert.equal(app.clipboardWrites.length, 1);
+  assert.equal(app.clipboardWrites[0], [
+    '序列\tA 处值\tB 处值\t最大值\t最小值\t平均值',
+    '时间\t2026-12-09 08:01:00\t2026-12-09 08:03:00\t\t\t',
+    '"温度""测点"\t1.23456\t3.45678\t3.45678\t1.23456\t2.346',
+    '缺失序列\t—\t—\t—\t—\t—'
+  ].join('\r\n'));
+  assert.match(get('toast').textContent, /已复制/);
+  checkInterval(get, 'max', false); checkInterval(get, 'min', false);
+  intervalKey(get, 'start', 'End');
+  const again = get('interval-copy').onclick(); finishCopy(); await again;
+  const lines = app.clipboardWrites[1].split('\r\n');
+  assert.equal(lines[0], '序列\tA 处值\tB 处值\t平均值');
+  assert.equal(lines[2], '"温度""测点"\t9,999\t3.45678\t5,001.228');
+  get('interval-panel-toggle').onclick(); assert.equal(get('interval-copy').hidden, true);
+  await get('interval-copy').onclick(); assert.equal(app.clipboardWrites.length, 2);
+  get('interval-panel-toggle').onclick(); assert.equal(get('interval-copy').hidden, false);
+});
+
+test('COPY falls back when clipboard is unavailable or rejected and reports real failure', async () => {
+  for (const options of [{ clipboard: false, copyFallback: true }, { clipboardError: true, copyFallback: true }, { clipboardError: true }]) {
+    const app = await setup([], '', options), { get, enter } = app;
+    enter('时间\t温度\n0\t2\n1\t4'); await get('paste-load').onclick(); get('select-all').onclick(); checkInterval(get, 'enabled');
+    get('interval-copy').focus(); await get('interval-copy').onclick();
+    assert.equal(get('interval-copy').disabled, false); assert.equal(app.clipboardWrites.length, 0);
+    assert.equal(app.focused(), get('interval-copy'));
+    if (options.copyFallback) {
+      assert.equal(app.fallbackWrites.length, 1);
+      assert.equal(app.fallbackWrites[0], '序列\tA 处值\tB 处值\r\n时间\t0\t1\r\n温度\t2\t4');
+      assert.match(get('toast').textContent, /已复制/);
+    } else { assert.equal(app.fallbackWrites.length, 0); assert.match(get('toast').textContent, /复制失败/); }
+  }
+});
+
+
+test('fixed L/R groups, manual choices and compact axis lanes survive selection and saved configuration reload', async () => {
+  const app=await setup(),{get,enter,chart}=app;
+  const text='时间\t小\t温度\t中\t大\t超界\t中左\t下右\t全左\n0\t1\t-20\t200\t2000\t-80\t1\t2\t3\n1\t3\t40\t300\t3000\t-60\t4\t5\t6';
+  enter(text);await get('paste-load').onclick();get('select-all').onclick();
+  assert.deepEqual(Array.from(chart.option.yAxis,a=>a.position),['left','right','left','right','right']);
+  get('series-axis-settings').onclick();
+  const options=curveAxis(get,'小').children;assert.equal(options.length,9);assert.equal(new Set(options.map(o=>o.textContent)).size,9);
+  for(const group of C.AXIS_GROUPS)assert.equal(options.find(o=>o.value===group.id).textContent,C.axisGroupLabel(group));
+  curveAxis(get,'中左','auto-middle-left');curveAxis(get,'下右','auto-bottom-right');curveAxis(get,'全左','auto-full-left');applyCurveAxes(get);
+  const snapshot=()=>Array.from(chart.option.yAxis,a=>[a.position,Array.from(a.band),a.offset]);
+  assert.deepEqual(snapshot(),[
+    ['left',[0.8,1],0],['right',[0.25,0.8],0],['left',[0,0.25],0],['right',[0,0.25],69],['right',[0,1],138],
+    ['left',[0.25,0.8],69],['right',[0.8,1],69],['left',[0,1],138]
+  ]);
+  assert.ok(chart.option.yAxis.every(a=>chart.option.grid.top-a.nameGap>0));
+  assert.ok(parseFloat(get('plot-wrap').style.minWidth)-chart.option.grid.left-chart.option.grid.right>=300);
+  assert.ok(chart.option.yAxis.every(a=>a.name.endsWith(a.position==='left'?' · L':' · R')));
+  assert.ok(get('axis-legend').children.slice(1).every(t=>/ · [LR]；/.test(t.title)));
+  const before=snapshot();const saved=await saveCategory(app,'selection','左右分区');
+  assert.deepEqual(saved.seriesAxes.map(e=>e.axisId),['auto-middle-left','auto-bottom-right','auto-full-left']);
+  await get('export-configs').onclick();const exported=await app.downloads.at(-1).text();
+  const reopened=await setup([], '', {indexedDB:app.idb});reopened.enter(text);await reopened.get('paste-load').onclick();
+  assert.deepEqual(Array.from(reopened.chart.option.yAxis,a=>[a.position,Array.from(a.band),a.offset]),before);
+  const imported=await setup();await imported.get('config-input').onchange({target:{files:[dataFile('selection.json',exported)]}});
+  await imported.get('config-list').children[0].children[0].events.click();imported.enter(text);await imported.get('paste-load').onclick();
+  assert.deepEqual(Array.from(imported.chart.option.yAxis,a=>[a.position,Array.from(a.band),a.offset]),before);
+  get('series-search').value='温度';get('select-none').onclick();get('select-all').onclick();
+  assert.deepEqual(Array.from(chart.option.yAxis,a=>a.position),before.map(a=>a[0]));
+  get('select-none').onclick();get('series-search').value='';get('select-none').onclick();get('series-search').value='超界';get('select-all').onclick();
+  assert.equal(chart.option.yAxis.length,1);assert.equal(chart.option.yAxis[0].position,'right');assert.match(chart.option.yAxis[0].name,/ · R$/);
+});
+
+
+test('crosshair follows mouse height by default and Ctrl-middle only toggles the horizontal line', async () => {
+  const app=await setup(),{get,chart}=app;
+  assert.equal(get('cursor-line').hidden,true);assert.equal(get('cursor-horizontal').hidden,true);
+  assert.equal(mouse(get,'mousedown',400,150,{button:1,ctrlKey:true}),false);
+  await hoverData(app);
+  assert.equal(get('cursor-line').hidden,false);assert.equal(get('cursor-horizontal').hidden,false);
+  assert.match(get('hover-status').textContent,/跟随：开 · 十字线：开/);
+  mouse(get,'mousemove',400,150);const vertical=get('cursor-line').style.cssText;
+  assert.equal(get('cursor-horizontal').style.cssText,'left:'+chart.option.grid.left+'px;top:150px;width:'+(chart.width-chart.option.grid.left-chart.option.grid.right)+'px');
+  mouse(get,'mousemove',400,275);assert.equal(get('cursor-line').style.cssText,vertical);assert.match(get('cursor-horizontal').style.cssText,/top:275px/);
+  assert.equal(mouse(get,'mousedown',400,275,{button:1}),false);
+  assert.equal(mouse(get,'mousedown',5,275,{button:1,ctrlKey:true}),false);
+  assert.equal(mouse(get,'mousedown',400,275,{button:0,ctrlKey:true}),false);
+  assert.equal(get('cursor-horizontal').hidden,false);
+  assert.equal(mouse(get,'mousedown',400,275,{button:1,ctrlKey:true}),true);
+  assert.equal(get('cursor-horizontal').hidden,true);assert.equal(get('cursor-line').hidden,false);assert.equal(get('cursor-line').style.cssText,vertical);
+  assert.equal(mouse(get,'auxclick',400,275,{button:1,ctrlKey:true}),true);assert.equal(get('cursor-horizontal').hidden,true);
+  assert.equal(mouse(get,'auxclick',400,275,{button:1}),false);
+  mouse(get,'mousemove',700,300);assert.equal(get('cursor-label').textContent,'20');assert.equal(get('cursor-horizontal').hidden,true);
+  mouse(get,'mousedown',700,300,{button:1,ctrlKey:true});assert.equal(get('cursor-horizontal').hidden,false);assert.match(get('cursor-horizontal').style.cssText,/top:300px/);
+  mouse(get,'contextmenu',700,300,{button:2,ctrlKey:true});
+  assert.equal(get('hover-card').hidden,true);assert.equal(get('cursor-line').hidden,false);assert.equal(get('cursor-horizontal').hidden,false);
+});
+
+test('crosshair keeps its height when frozen, scales on resize and cannot reappear from a queued move when disabled', async () => {
+  const app=await setup(),{get,chart}=app;await hoverData(app);
+  mouse(get,'mousemove',400,150);const before=get('cursor-horizontal').style.cssText;
+  mouse(get,'click',400,150,{ctrlKey:true});mouse(get,'mousemove',700,300);
+  assert.equal(get('cursor-horizontal').style.cssText,before);
+  const ratio=(150-chart.option.grid.top)/(chart.height-chart.option.grid.top-chart.option.grid.bottom);
+  chart.height=700;app.resize();
+  assert.equal(get('cursor-horizontal').style.cssText,'left:'+chart.option.grid.left+'px;top:'+(chart.option.grid.top+ratio*(chart.height-chart.option.grid.top-chart.option.grid.bottom))+'px;width:'+(chart.width-chart.option.grid.left-chart.option.grid.right)+'px');
+  const fixed=get('cursor-horizontal').style.cssText;
+  mouse(get,'mousedown',700,300,{button:1,ctrlKey:true});mouse(get,'mousedown',700,300,{button:1,ctrlKey:true});
+  assert.equal(get('cursor-horizontal').style.cssText,fixed);assert.match(get('hover-status').textContent,/跟随：关 · 十字线：开/);
+  get('tab-paste').onclick();assert.equal(get('cursor-line').hidden,true);assert.equal(get('cursor-horizontal').hidden,true);
+  get('tab-view').onclick();assert.equal(get('cursor-line').hidden,false);assert.equal(get('cursor-horizontal').hidden,false);
+  mouse(get,'click',400,150,{ctrlKey:true});app.deferFrames(true);mouse(get,'mousemove',700,300);
+  mouse(get,'mousedown',400,150,{button:1,ctrlKey:true});app.flushFrames();app.deferFrames(false);
+  assert.equal(get('cursor-horizontal').hidden,true);assert.equal(get('cursor-line').hidden,false);assert.equal(get('cursor-label').textContent,'20');
+  get('select-none').onclick();assert.equal(get('cursor-horizontal').hidden,true);assert.equal(get('cursor-line').hidden,true);
+  get('select-all').onclick();assert.equal(get('cursor-horizontal').hidden,true);assert.equal(get('cursor-line').hidden,false);
+  get('clear-data').onclick();assert.equal(get('cursor-line').hidden,true);assert.equal(get('cursor-horizontal').hidden,true);
+  await hoverData(app);assert.equal(get('cursor-line').hidden,false);assert.equal(get('cursor-horizontal').hidden,false);
 });

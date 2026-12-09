@@ -76,11 +76,11 @@
         if (grids.has(key)) continue; grids.add(key);
         for (let i = 0; i <= area.ticks; i++) line(g.left, area.top + area.height * i / area.ticks, right, area.top + area.height * i / area.ticks, '#e9edf5', true);
       }
-      o.yAxis.forEach((axis, index) => {
+      o.yAxis.forEach(axis => {
         const area = this.axisBounds(axis);
-        const isLeft = index % 2 === 0, x = isLeft ? g.left - axis.offset : right + axis.offset;
+        const isLeft = axis.position !== 'right', x = isLeft ? g.left - axis.offset : right + axis.offset;
         line(x, area.top, x, area.bottom, '#e0e5ef'); ctx.fillStyle = axis.axisLabel.color;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(axis.name, x, area.top - 15);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(axis.name, x, area.top - (axis.nameGap ?? 15));
         ctx.textAlign = isLeft ? 'right' : 'left'; ctx.textBaseline = 'middle';
         for (let tick = 0; tick <= area.ticks; tick++) { const ratio = tick / area.ticks, value = axis.min * (1 - ratio) + axis.max * ratio; ctx.fillText(CurveCore.formatNumber(value), x + (isLeft ? -9 : 9), area.bottom - area.height * ratio); }
       });

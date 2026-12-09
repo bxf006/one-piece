@@ -20,9 +20,21 @@
       },
       "large": {
         "start": 0,
-        "end": 100
+        "end": 25
       },
       "auto": {
+        "start": 0,
+        "end": 100
+      },
+      "auto-middle-left": {
+        "start": 25,
+        "end": 80
+      },
+      "auto-bottom-right": {
+        "start": 80,
+        "end": 100
+      },
+      "auto-full-left": {
         "start": 0,
         "end": 100
       }
@@ -33,33 +45,64 @@
         "min": 0,
         "max": 10,
         "label": "0 ~ 10",
-        "color": "#5465e8"
+        "color": "#5465e8",
+        "side": "L",
+        "autoMatch": true
       },
       {
         "id": "thermal",
         "min": -40,
         "max": 100,
         "label": "−40 ~ 100",
-        "color": "#16a58e"
+        "color": "#16a58e",
+        "side": "R",
+        "autoMatch": true
       },
       {
         "id": "medium",
         "min": 0,
         "max": 1000,
         "label": "0 ~ 1,000",
-        "color": "#e29533"
+        "color": "#e29533",
+        "side": "L",
+        "autoMatch": true
       },
       {
         "id": "large",
         "min": 0,
         "max": 10000,
         "label": "0 ~ 10,000",
-        "color": "#df6680"
+        "color": "#df6680",
+        "side": "R",
+        "autoMatch": true
       },
       {
         "id": "auto",
         "label": "自动",
-        "color": "#687386"
+        "color": "#687386",
+        "side": "R",
+        "autoMatch": true
+      },
+      {
+        "id": "auto-middle-left",
+        "label": "自动",
+        "color": "#7c6bc4",
+        "side": "L",
+        "autoMatch": false
+      },
+      {
+        "id": "auto-bottom-right",
+        "label": "自动",
+        "color": "#3795aa",
+        "side": "R",
+        "autoMatch": false
+      },
+      {
+        "id": "auto-full-left",
+        "label": "自动",
+        "color": "#9b7960",
+        "side": "L",
+        "autoMatch": false
       }
     ],
     "autoBounds": {

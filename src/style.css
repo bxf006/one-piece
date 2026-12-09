@@ -64,7 +64,7 @@ button.axis-tag:hover{border-color:#b9c2f8;background:#eef0ff}
 @media(max-width:480px){#axis-region-dialog{padding:18px}}
 #series-axis-dialog{width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow:auto}
 #series-axis-help{font-size:13px;color:var(--muted)}#series-axis-search{width:100%;height:34px;padding:6px 10px;border:1px solid var(--line);border-radius:7px;margin-bottom:8px}
-#series-axis-list{max-height:50vh;overflow:auto}.series-axis-row{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:12px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line)}
+#series-axis-list{max-height:50vh;overflow:auto}.series-axis-row{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:12px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line)}
 .series-axis-row>span{min-width:0}.series-axis-row strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500}.series-axis-row small{display:block;font-size:11px;color:var(--muted);margin-top:4px}.series-axis-row select{width:100%;min-width:0}
 @media(max-width:480px){#series-axis-dialog{padding:18px}.series-axis-row{grid-template-columns:minmax(0,1fr);gap:6px}}
 .axis-dialog-actions{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:22px}.axis-dialog-actions>div{display:flex;gap:8px}
@@ -87,6 +87,7 @@ button.axis-tag:hover{border-color:#b9c2f8;background:#eef0ff}
 .workspace-tabs button{flex:0 0 auto;height:36px;min-height:36px;padding:6px 12px;font-size:13px}
 .floating-actions{top:3px;right:6px;padding:3px;border-radius:9px}
 .floating-actions button{height:30px;min-height:30px;padding:4px 8px;font-size:12px}
+.floating-actions{max-width:calc(100vw - 192px)}.floating-actions button{flex-shrink:0}.current-file{display:block;flex:1 1 auto;min-width:0;max-width:min(40vw,480px);padding:0 9px;font-size:12px;color:#59667e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .workspace{width:100%;max-width:none;margin:0;padding:6px;gap:6px;display:grid;grid-template-columns:200px minmax(0,1fr);height:calc(100vh - 44px);height:calc(100dvh - 44px);min-height:360px}
 .workspace.sidebar-collapsed{grid-template-columns:minmax(0,1fr)}
 .sidebar{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden;order:0}
@@ -115,3 +116,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
 @media(max-width:600px){.workspace-tabs{padding-right:88px}.workspace-tabs button{padding:6px 8px}.floating-actions button{width:30px;padding:0}.workspace{padding:4px;gap:4px}.chart-controls{gap:3px}.chart-controls button{padding:4px 6px}.chart-controls select{max-width:120px}#hover-status{line-height:18px}}
 
 .average-decimals-field{margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:6px;background:#fafbfe;font-size:12px}.average-decimals-field>label{display:block;margin-bottom:6px}.average-decimals-field>div{display:flex;gap:6px}.average-decimals-field input{width:100%;min-width:0;height:30px;border:1px solid #dfe4ed;border-radius:5px;padding:4px 6px}.average-decimals-field button{min-height:30px;padding:4px 7px;font-size:11px;white-space:nowrap;flex-shrink:0}.average-decimals-field small{display:block;font-size:10px;color:var(--muted);margin-top:5px}.average-decimals-field p{font-size:11px;color:#ad3d4b;margin:5px 0 0}.average-decimals-field p:empty{display:none}.average-decimals-field input[aria-invalid="true"]{border-color:#ad3d4b}
+
+.interval-results-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}#interval-copy{font-weight:600;color:var(--accent)}
+
+.cursor-horizontal{position:absolute;pointer-events:none;border-top:1px dashed #73809a;z-index:2}

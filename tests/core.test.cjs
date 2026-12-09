@@ -54,7 +54,7 @@ test('automatic bounds pad grouped data extrema and round outward while keeping 
   const axes = C.axesFor(d.series);
   assert.deepEqual(axes.map(a => [a.id, a.min, a.max, a.band]), [
     ['small', 1, 4, [0.8, 1]], ['thermal', -22, 47, [0.25, 0.8]],
-    ['medium', 221, 325, [0, 0.25]], ['large', 2030, 3570, [0, 1]], ['auto', -81, -59, [0, 1]]
+    ['medium', 221, 325, [0, 0.25]], ['large', 2030, 3570, [0, 0.25]], ['auto', -81, -59, [0, 1]]
   ]);
   assert.deepEqual(C.axesFor([d.series[0]]).map(a => [a.min, a.max]), [[1, 2]]);
   for (const value of [0, 1, 43, -80, 320]) {
@@ -178,4 +178,37 @@ test('blank, all-text and error workbooks fail clearly', () => {
   assert.throws(() => C.readSheet(book([['时间', '值']]), '数据', S));
   assert.throws(() => C.readSheet(book([['时间', '值'], [0, 'bad']]), '数据', S));
   const wb = book([['时间', '值'], [0, 7]]); wb.Sheets['数据'].B2.t = 'e'; assert.throws(() => C.readSheet(wb, '数据', S));
+});
+
+
+test('five automatic groups and three manual groups have distinct regions and fixed sides', () => {
+  assert.deepEqual(C.AXIS_GROUPS.map(g => [g.id, g.side, g.band, g.autoMatch]), [
+    ['small', 'L', [0.8, 1], true], ['thermal', 'R', [0.25, 0.8], true],
+    ['medium', 'L', [0, 0.25], true], ['large', 'R', [0, 0.25], true], ['auto', 'R', [0, 1], true],
+    ['auto-middle-left', 'L', [0.25, 0.8], false], ['auto-bottom-right', 'R', [0.8, 1], false], ['auto-full-left', 'L', [0, 1], false]
+  ]);
+  const samples = [[0, 10, 'small'], [20, 80, 'thermal'], [-40, 100, 'thermal'], [0, 1000, 'medium'], [0, 10000, 'large'], [-41, 100, 'auto'], [0, 10001, 'auto']];
+  for (const [min, max, id] of samples) {
+    const series = {key:'sample', count:2, min, max, range:C.rangeFor(min,max)};
+    assert.equal(C.axisIdFor(series), id);
+    assert.equal(C.axesFor([series])[0].side, id === 'small' || id === 'medium' ? 'L' : 'R');
+  }
+  assert.equal(new Set(C.AXIS_GROUPS.map(g=>C.axisGroupLabel(g))).size, 8);
+});
+
+test('manual automatic groups preserve independent ranges and round trip assignments, bounds and regions', () => {
+  const d=C.readSheet(book([['时间','中左','下右','全左'],[0,-200,5,20000],[1,400,8,24000]]),'数据',S);
+  const ids=['auto-middle-left','auto-bottom-right','auto-full-left'];
+  const assignments=Object.fromEntries(d.series.map((s,i)=>[s.key,ids[i]]));
+  const axes=C.axesFor(d.series,{},assignments);
+  assert.deepEqual(axes.map(a=>[a.id,a.side,a.min,a.max]),[
+    ['auto-middle-left','L',-230,430],['auto-bottom-right','R',4,9],['auto-full-left','L',19800,24200]
+  ]);
+  const selection={schema:'curve-viewer',version:2,type:'selection',name:'手动',selectedSeries:[],seriesAxes:d.series.map((s,i)=>({name:s.name,occurrence:1,axisId:ids[i]}))};
+  assert.deepEqual(C.validateProfile(JSON.parse(JSON.stringify(selection))),selection);
+  const axisLimits={'auto-full-left':{min:0,max:30000}},axisRegions={'auto-middle-left':{start:10,end:60}};
+  const base=C.validateProfile({schema:'curve-viewer',version:2,type:'base',name:'手动基础',...C.getDefaults('base'),axisLimits,axisRegions});
+  assert.deepEqual(C.validateProfile(JSON.parse(JSON.stringify(base))),base);
+  const changed=C.axesFor(d.series,base.axisLimits,assignments,base.axisRegions);
+  assert.deepEqual(changed[0].band,[0.1,0.6]);assert.equal(changed[2].max,30000);assert.deepEqual(changed[1],axes[1]);
 });

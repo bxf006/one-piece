@@ -8,7 +8,8 @@
   else root.CurveCore = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const AXIS_IDS = ['small', 'thermal', 'medium', 'large', 'auto'];
+  const RANGE_IDS = ['small', 'thermal', 'medium', 'large'];
+  const AXIS_IDS = [...RANGE_IDS, 'auto', 'auto-middle-left', 'auto-bottom-right', 'auto-full-left'];
   const PALETTE = [], RANGES = [], AXIS_GROUPS = [];
   let defaults = null, DEFAULT_HEADER_RULE;
   function requireDefaults() {
@@ -217,6 +218,9 @@
     const region = axisRegionFor(group, regions);
     return `${formatNumber(region.start)}%～${formatNumber(region.end)}%`;
   }
+  function axisGroupLabel(group, regions = {}) {
+    return `${group.groupLabel || group.label}组 · ${axisRegionLabel(group, regions)} · ${group.side}`;
+  }
   function axesFor(series, limits = {}, assignments = {}, regions = {}) {
     return AXIS_GROUPS.flatMap(group => {
       const members = series.filter(s => s.count && axisIdFor(s, assignments) === group.id);
@@ -320,8 +324,12 @@
     const seen = new Set(), groups = value.axisGroups.map(group => {
       if (!group || !AXIS_IDS.includes(group.id) || seen.has(group.id) || typeof group.label !== 'string' || !group.label.trim() || group.label.length > 120 || !validColor(group.color)) throw new Error('默认坐标组的标识、名称或颜色无效。');
       seen.add(group.id);
-      if (group.id !== 'auto' && (!Number.isFinite(group.min) || !Number.isFinite(group.max) || group.min >= group.max)) throw new Error('默认坐标组的范围无效。');
-      return { id: group.id, ...(group.id === 'auto' ? {} : { min: group.min, max: group.max }), label: group.label, color: group.color };
+      if (!['L', 'R'].includes(group.side)) throw new Error('默认坐标组的 side 必须为 L 或 R。');
+      if (typeof group.autoMatch !== 'boolean' || (group.id === 'auto' && !group.autoMatch)) throw new Error('默认坐标组的 autoMatch 必须为布尔值，兜底自动组须参与自动匹配。');
+      const ranged = RANGE_IDS.includes(group.id);
+      if (ranged && (!Number.isFinite(group.min) || !Number.isFinite(group.max) || group.min >= group.max)) throw new Error('默认坐标组的范围无效。');
+      if (!ranged && (group.min !== undefined || group.max !== undefined || (group.id !== 'auto' && group.autoMatch))) throw new Error('手动自动组不能设置匹配范围或参与自动匹配。');
+      return { id: group.id, ...(ranged ? { min: group.min, max: group.max } : {}), label: group.label, color: group.color, side: group.side, autoMatch: group.autoMatch };
     });
     const bounds = value.autoBounds;
     if (!bounds || !Number.isFinite(bounds.paddingPercent) || bounds.paddingPercent < 0 || bounds.paddingPercent > 100 || !Number.isFinite(bounds.minimumConstantPadding) || bounds.minimumConstantPadding <= 0 || typeof bounds.roundOutward !== 'boolean') throw new Error('base.json 的默认自动上下限规则无效。');
@@ -332,7 +340,7 @@
     const next = Object.fromEntries(CONFIG_TYPES.map(type => [type, validateDefaults(type, value?.[type])]));
     const groups = next.base.axisGroups.map(group => ({ ...group, band: [next.base.axisRegions[group.id].start / 100, next.base.axisRegions[group.id].end / 100] }));
     defaults = next; DEFAULT_HEADER_RULE = Object.freeze({ ...next.base.headerRule });
-    AXIS_GROUPS.splice(0, AXIS_GROUPS.length, ...groups); RANGES.splice(0, RANGES.length, ...groups.filter(g => g.id !== 'auto')); PALETTE.splice(0, PALETTE.length, ...next.selection.palette);
+    AXIS_GROUPS.splice(0, AXIS_GROUPS.length, ...groups); RANGES.splice(0, RANGES.length, ...groups.filter(g => g.autoMatch && RANGE_IDS.includes(g.id))); PALETTE.splice(0, PALETTE.length, ...next.selection.palette);
   }
-  return { RANGES, AXIS_GROUPS, PALETTE, TIME_MODES, CONFIG_TYPES, get DEFAULT_HEADER_RULE() { return DEFAULT_HEADER_RULE; }, get defaultsReady() { return !!defaults; }, requireDefaults, getDefaults, configureDefaults, validateDefaults, validateHeaderRule, createHeaderFormatter, renameHeaders, validateProfile, validateProfiles, validateAverageDecimals, formatAverage, numeric, rangeFor, keyOf, normalizeHeader, colorAt, parseTextTime, readSheet, axesFor, axisIdFor, axisRegionFor, axisRegionLabel, nearest, intervalStats, formatNumber, formatTime, formatDuration, validateAxisLimits, validateAxisRegions };
+  return { RANGES, AXIS_GROUPS, PALETTE, TIME_MODES, CONFIG_TYPES, get DEFAULT_HEADER_RULE() { return DEFAULT_HEADER_RULE; }, get defaultsReady() { return !!defaults; }, requireDefaults, getDefaults, configureDefaults, validateDefaults, validateHeaderRule, createHeaderFormatter, renameHeaders, validateProfile, validateProfiles, validateAverageDecimals, formatAverage, numeric, rangeFor, keyOf, normalizeHeader, colorAt, parseTextTime, readSheet, axesFor, axisIdFor, axisRegionFor, axisRegionLabel, axisGroupLabel, nearest, intervalStats, formatNumber, formatTime, formatDuration, validateAxisLimits, validateAxisRegions };
 });

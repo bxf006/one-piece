@@ -9,12 +9,25 @@
 | averageDecimals | 平均值固定小数位数，默认 3；须为 0～12 的整数，仅影响均值显示 |
 | timeMode | 时间格式 |
 | axisLimits | 纵轴手动上下限，空对象使用自动范围 |
-| axisRegions | 五个坐标组的起止比例，须包含 small、thermal、medium、large、auto |
+| axisRegions | 八个坐标组的起止比例，须包含下表的全部 id |
 | headerRule | 标题正则 enabled、pattern、flags、replacement |
-| axisGroups | 默认坐标组范围、名称、颜色与顺序 |
+| axisGroups | 默认坐标组范围、名称、颜色、匹配顺序、side（L/R）及 autoMatch（是否参与自动匹配） |
 | autoBounds | 自动范围的 paddingPercent、minimumConstantPadding、roundOutward |
 
 基础配置条目 type 为 base，统一保存 timeMode、axisLimits、axisRegions、headerRule、averageDecimals。例如平均值为 2 且精度为 3 时显示 2.000。时间行不参与数值统计，其最值及均值单元格留空。
+
+| 坐标组 id | 默认区域 | side | autoMatch |
+| --- | --- | --- | --- |
+| small（0～10） | 80%～100% | L | true |
+| thermal（−40～100） | 25%～80% | R | true |
+| medium（0～1,000） | 0%～25% | L | true |
+| large（0～10,000） | 0%～25% | R | true |
+| auto（自动） | 0%～100% | R | true（超范围兜底） |
+| auto-middle-left（自动） | 25%～80% | L | false（仅手动） |
+| auto-bottom-right（自动） | 80%～100% | R | false（仅手动） |
+| auto-full-left（自动） | 0%～100% | L | false（仅手动） |
+
+自动匹配按 axisGroups 中参与匹配的数值范围组顺序选择首个能容纳序列完整范围的组，默认先小范围后大范围；超范围使用 auto。自动组不设 min/max，其实际上下限按已分配序列计算。side 固定左右位置，不随当前显示的轴数量变化。部署本版须同步更新 index.html 与 configs/base.json。
 
 ## 序列配置：selection.json
 

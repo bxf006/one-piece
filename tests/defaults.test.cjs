@@ -25,6 +25,7 @@ test('changing only JSON defaults changes grouping, regions, padding, headers, t
   files.base.defaults.timeMode = 'text';
   files.base.defaults.axisGroups.find(g => g.id === 'small').max = 20;
   files.base.defaults.axisGroups.find(g => g.id === 'small').label = '自定义小范围';
+  files.base.defaults.axisGroups.find(g => g.id === 'small').side = 'R';
   files.base.defaults.axisRegions.small = { start: 15, end: 35 };
   files.base.defaults.autoBounds.paddingPercent = 10;
   files.base.defaults.headerRule = { enabled: true, pattern: '^PREFIX/(.*)$', flags: '', replacement: '改名_$1' };
@@ -40,6 +41,7 @@ test('changing only JSON defaults changes grouping, regions, padding, headers, t
   const axis = core.axesFor(data.series)[0];
   assert.equal(axis.groupLabel, '自定义小范围'); assert.equal(axis.min, 0); assert.equal(axis.max, 22);
   assert.deepEqual(Array.from(axis.band), [0.15, 0.35]);
+  assert.equal(axis.side, 'R');
   assert.equal(core.colorAt(1), 'hsl(90, 50%, 40%)');
   assert.equal(core.formatAverage(2), '2.00000');
   const exported = JSON.parse(store.bundle([], 'selection').text);
@@ -52,6 +54,10 @@ test('invalid default updates preserve the last complete default set', () => {
   const mutations = [
     d => { delete d.base.axisRegions.medium; },
     d => { d.base.axisGroups[1].id = 'small'; },
+    d => { d.base.axisGroups[0].side = 'right'; },
+    d => { delete d.base.axisGroups[0].autoMatch; },
+    d => { d.base.axisGroups.find(g => g.id === 'auto-middle-left').autoMatch = true; },
+    d => { delete d.base.axisRegions['auto-full-left']; },
     d => { d.base.autoBounds.paddingPercent = -1; },
     d => { d.base.headerRule.pattern = '('; },
     d => { d.base.averageDecimals = -1; },
