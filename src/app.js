@@ -106,7 +106,7 @@
     cancelHoverMove();
     if (name !== 'view') hideHover();
     if (focus) $('tab-' + name).focus();
-    if (name === 'view') requestAnimationFrame(() => { chart.resize(); refreshHover(); refreshInterval(); });
+    if (name === 'view') resizeIntervalChart(true);
   }
   function setSidebarCollapsed(collapsed) {
     $('series-sidebar').hidden = collapsed;
@@ -115,7 +115,7 @@
     button.setAttribute('aria-expanded', String(!collapsed));
     button.title = collapsed ? '展开序列与配置' : '收起序列与配置'; button.setAttribute('aria-label', button.title);
     cancelHoverMove();
-    requestAnimationFrame(() => { if (!$('view-panel').hidden) { chart.resize(); refreshHover(); refreshInterval(); } });
+    resizeIntervalChart(true);
   }
   function pasteStatus(message, error = false) {
     $('paste-status').textContent = message;
@@ -375,7 +375,7 @@
       return state.data.rows[C.nearest(state.data.rows, x)].x;
     }).sort((a, b) => a - b);
   }
-  let intervalResizePending = false;
+  let intervalResizePending = false, intervalRefreshPending = false;
   function intervalPanelLimits() {
     const width = $('chart-body').clientWidth || chart.getWidth();
     return [220, Math.max(220, width - 320)];
@@ -394,13 +394,16 @@
     const current = panel.getBoundingClientRect().width || intervalLayout.width || Math.min(600, ($('chart-body').clientWidth || chart.getWidth()) * .38);
     grip.setAttribute('aria-valuenow', Math.round(Math.max(min, Math.min(max, current))));
   }
-  function resizeIntervalChart() {
+  function resizeIntervalChart(refresh = false) {
+    intervalRefreshPending ||= refresh;
     if (intervalResizePending) return;
-    cancelHoverMove();
     intervalResizePending = true;
     requestAnimationFrame(() => {
+      const refreshOverlays = intervalRefreshPending; intervalRefreshPending = false;
       intervalResizePending = false; syncIntervalPanel();
-      if (!$('view-panel').hidden) { chart.resize(); refreshHover(); refreshInterval(); }
+      if (!$('view-panel').hidden && (chart.resize() || refreshOverlays)) {
+        cancelHoverMove(); refreshHover(); refreshInterval();
+      }
     });
   }
   function bindIntervalResize(grip, options) {
@@ -1118,7 +1121,8 @@
   });
   chart.on('datazoom', event => { const z = event.batch?.[0] || event; state.zoom = [z.start ?? state.zoom[0], z.end ?? state.zoom[1]]; cancelHoverMove(); refreshHover(); refreshInterval(); });
   new ResizeObserver(() => { if (!$('view-panel').hidden) resizeIntervalChart(); }).observe($('chart'));
-  $('interval-panel-toggle').onclick = () => { intervalLayout.collapsed = !intervalLayout.collapsed; renderIntervalResults(); resizeIntervalChart(); };
+  window.addEventListener('resize', () => resizeIntervalChart());
+  $('interval-panel-toggle').onclick = () => { intervalLayout.collapsed = !intervalLayout.collapsed; renderIntervalResults(); resizeIntervalChart(true); };
   $('interval-copy').onclick = copyIntervalTable;
   bindIntervalResize($('interval-panel-resizer'), {
     direction: -1, limits: intervalPanelLimits,

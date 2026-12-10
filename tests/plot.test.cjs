@@ -25,7 +25,7 @@ function setupPlot() {
     dataZoom: [{ start: 0, end: 100 }],
     series: [{ yAxisIndex: 0, lineStyle: { color: '#000', width: 1 }, data: [[0, -0.5], [5, 0.5], [10, 1.5]] }]
   };
-  return { calls, chart, option, windowEvents };
+  return { calls, chart, option, windowEvents, runtime: context };
 }
 
 test('canvas uses exact manual bounds for positions and retains very small tick labels', () => {
@@ -164,4 +164,28 @@ test('series picking retains source-order segments returning into zoom and disca
   chart.setOption({...option,series:[]});assert.equal(chart.seriesAtPixel(x,y),null);
   chart.setOption({...option,series:[{...option.series[0],name:'新曲线'}]});assert.equal(chart.seriesAtPixel(415,235)?.name,'新曲线');
   chart.clear();assert.equal(chart.seriesAtPixel(415,235),null);
+});
+
+
+test('unchanged resize notifications do not reset the canvas bitmap or repaint it', () => {
+  const {calls,chart,option}=setupPlot();chart.setOption(option);
+  let bitmapWidth=chart.canvas.width,bitmapHeight=chart.canvas.height,writes=0;
+  Object.defineProperties(chart.canvas,{
+    width:{get:()=>bitmapWidth,set:value=>{writes++;bitmapWidth=value;}},
+    height:{get:()=>bitmapHeight,set:value=>{writes++;bitmapHeight=value;}}
+  });
+  calls.length=0;for(let i=0;i<100;i++)assert.equal(chart.resize(),false);
+  assert.equal(writes,0);assert.equal(calls.length,0);
+  chart.element.clientWidth=801;assert.equal(chart.resize(),true);assert.equal(writes,1);assert.equal(bitmapWidth,801);assert.equal(bitmapHeight,500);
+  assert.ok(calls.some(call=>call.name==='clearRect'));calls.length=0;assert.equal(chart.resize(),false);assert.equal(calls.length,0);
+});
+
+test('hidden or zero-sized plots preserve the bitmap and pixel-ratio changes redraw once', () => {
+  const {calls,chart,option,runtime}=setupPlot();chart.setOption(option);calls.length=0;
+  chart.element.clientWidth=0;chart.element.clientHeight=0;assert.equal(chart.resize(),false);
+  assert.equal(chart.canvas.width,800);assert.equal(chart.canvas.height,500);assert.equal(calls.length,0);
+  chart.element.clientWidth=800;chart.element.clientHeight=500;runtime.devicePixelRatio=2;
+  assert.equal(chart.resize(),true);assert.equal(chart.canvas.width,1600);assert.equal(chart.canvas.height,1000);
+  calls.length=0;assert.equal(chart.resize(),false);assert.equal(calls.length,0);
+  runtime.devicePixelRatio=1;assert.equal(chart.resize(),true);assert.equal(chart.canvas.width,800);assert.equal(chart.canvas.height,500);
 });

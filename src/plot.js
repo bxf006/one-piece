@@ -22,6 +22,8 @@
     constructor(element) {
       this.element = element; this.handlers = {}; this.zrHandlers = {}; this.hitGrid = new Map();
       this.canvas = document.createElement('canvas'); this.canvas.setAttribute('aria-hidden', 'true');
+      // The bitmap must not contribute its previous pixel size to scrollable layout.
+      Object.assign(this.canvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%' });
       this.element.style.position = 'relative'; this.element.append(this.canvas); this.ctx = this.canvas.getContext('2d');
       this.controls = document.createElement('div'); this.controls.className = 'zoom-controls'; this.controls.hidden = true;
       this.startInput = document.createElement('input'); this.endInput = document.createElement('input');
@@ -55,9 +57,16 @@
     getWidth() { return this.width; } getHeight() { return this.height; }
     plotWidth() { return this.width - this.option.grid.left - this.option.grid.right; }
     resize() {
-      this.width = this.element.clientWidth; this.height = this.element.clientHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 3); this.canvas.width = Math.round(this.width * dpr); this.canvas.height = Math.round(this.height * dpr);
-      this.canvas.style.width = `${this.width}px`; this.canvas.style.height = `${this.height}px`; this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0); if (this.option) this.draw();
+      const width = this.element.clientWidth, height = this.element.clientHeight;
+      if (width <= 0 || height <= 0) return false;
+      const dpr = Math.min(window.devicePixelRatio || 1, 3), bitmapWidth = Math.round(width * dpr), bitmapHeight = Math.round(height * dpr);
+      if (width === this.width && height === this.height && dpr === this.pixelRatio && this.canvas.width === bitmapWidth && this.canvas.height === bitmapHeight) return false;
+      this.width = width; this.height = height; this.pixelRatio = dpr;
+      // Assigning either bitmap dimension clears the canvas, even if the value is unchanged.
+      if (this.canvas.width !== bitmapWidth) this.canvas.width = bitmapWidth;
+      if (this.canvas.height !== bitmapHeight) this.canvas.height = bitmapHeight;
+      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0); if (this.option) this.draw();
+      return true;
     }
     clear() {
       this.option = null; this.drag = null; this.controls.hidden = true; this.hitGrid.clear();

@@ -76,7 +76,7 @@ async function setup(configs = [], lastConfigName = '', options = {}) {
   get('time-mode').replaceChildren(...C.TIME_MODES.map(value => Object.assign(new Element('option'), { value, text: value })));
   const chart = {
     width: 800, height: 500, resizeCount: 0, handlers: {},
-    clear() { this.option = null; }, setOption(option) { this.option = option; }, resize() { this.resizeCount++; },
+    clear() { this.option = null; }, setOption(option) { this.option = option; }, resize() { this.resizeCount++; return true; },
     getZr: () => ({ on() {} }), on(name, callback) { this.handlers[name] = callback; },
     dispatchAction(action) { if (!this.option) return; Object.assign(this.option.dataZoom[0], { start: action.start, end: action.end }); this.handlers.datazoom?.(action); },
     getWidth() { return this.width; }, getHeight() { return this.height; },
@@ -1483,4 +1483,21 @@ test('queued curve picks cannot restore highlights after exit, resize, selection
   get('tab-view').onclick();mouse(get,'mousemove',400,200);app.deferFrames(true);mouse(get,'mousemove',600,200);
   app.deferFrames(false);enter('时间\t新曲线\n0\t1\n10\t2');await get('paste-load').onclick();get('select-all').onclick();app.flushFrames();assert.equal(focusedHoverRows(get).length,0);
   mouse(get,'mousemove',400,200);assert.equal(focusedHoverRows(get)[0].children[1].textContent,'新曲线');get('clear-data').onclick();assert.equal(focusedHoverRows(get).length,0);
+});
+
+
+test('repeated unchanged resize notifications coalesce without clearing curve focus or refreshing the value card', async () => {
+  const app=await setup([], '', {seriesAtPixel:(x,y,option)=>option.series[0]}),{get,chart}=app;await hoverData(app);
+  mouse(get,'mousemove',400,200);const active=focusedHoverRows(get)[0],card=get('hover-card'),line=get('cursor-line').style.cssText;
+  card.scrollTop=25;let calls=0;chart.resize=()=>{calls++;return false;};
+  app.deferFrames(true);app.resize();app.resize();app.windowEvents.resize();assert.equal(calls,0);app.flushFrames();app.deferFrames(false);
+  assert.equal(calls,1);assert.deepEqual(focusedHoverRows(get),[active]);assert.equal(card.scrollTop,25);assert.equal(get('cursor-line').style.cssText,line);
+});
+
+test('returning to a same-sized plot restores overlays and real resizing still refreshes their positions', async () => {
+  const app=await setup(),{get,chart}=app;await hoverData(app);mouse(get,'mousemove',400,200);
+  chart.resize=()=>false;get('tab-paste').onclick();assert.equal(get('cursor-line').hidden,true);
+  get('tab-view').onclick();assert.equal(get('cursor-line').hidden,false);assert.equal(get('cursor-horizontal').hidden,false);
+  const before=get('cursor-line').style.cssText;chart.resize=()=>{chart.width=1000;return true;};app.resize();
+  assert.notEqual(get('cursor-line').style.cssText,before);assert.equal(get('cursor-label').textContent,'10');
 });

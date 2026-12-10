@@ -109,7 +109,7 @@ button.axis-tag:hover{border-color:#b9c2f8;background:#eef0ff}
 #hover-status{font-size:11px;margin-left:auto;color:#7c8798}
 .axis-legend{flex-shrink:0;padding:0 6px 3px;gap:4px;min-height:0;max-height:36px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.axis-legend .axis-caption{display:none}
 button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap;font-size:10px}
-.chart-scroll{flex:1;min-height:0;overflow:auto}.plot-wrap{height:100%;min-height:280px}.chart{height:100%}
+.chart-scroll{flex:1;min-height:0;overflow:auto}.plot-wrap{height:100%;min-height:280px;overflow:hidden}.chart{height:100%}
 .chart-empty{padding:0 12px;font-size:13px}.notice{flex-shrink:0;margin:0;padding:5px 8px;max-height:64px;overflow:auto;font-size:11px}
 .paste-workspace{max-width:none;padding:8px}.paste-card{padding:12px}.paste-heading{margin-bottom:10px}.paste-heading h3{font-size:14px}.paste-heading p{margin-top:4px;font-size:12px}.paste-label{margin-bottom:6px}.paste-note{margin:8px 0 10px}.paste-status{margin-top:10px}.paste-preview{margin-top:8px}.paste-preview .paste-heading{padding:10px 12px}
 @media(max-width:800px){.workspace{position:relative;grid-template-columns:minmax(0,1fr)}.sidebar{position:absolute;top:42px;bottom:6px;left:6px;width:216px;z-index:15;padding:6px;background:#f4f6fa;border:1px solid var(--line);border-radius:8px;box-shadow:4px 5px 20px #26324726}.main{grid-column:1;grid-row:1}.chart-toolbar{gap:4px}#hover-status{font-size:10px}}
@@ -123,3 +123,6 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
 
 
 .hover-row{border-radius:5px;padding:5px 6px;margin:0 -6px}.hover-row-active{background:#e9edff;box-shadow:inset 3px 0 var(--accent)}.hover-row-active .hover-name{color:#283e9e;font-weight:650}.hover-row-active strong{color:#283e9e;font-weight:700}
+
+/* Keep floating content from changing the chart scrollbars at width breakpoints. */
+.hover-card{width:max-content;max-width:min(320px,calc(100% - 16px))}

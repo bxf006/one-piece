@@ -115,7 +115,7 @@ button.axis-tag:hover{border-color:#b9c2f8;background:#eef0ff}
 #hover-status{font-size:11px;margin-left:auto;color:#7c8798}
 .axis-legend{flex-shrink:0;padding:0 6px 3px;gap:4px;min-height:0;max-height:36px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.axis-legend .axis-caption{display:none}
 button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap;font-size:10px}
-.chart-scroll{flex:1;min-height:0;overflow:auto}.plot-wrap{height:100%;min-height:280px}.chart{height:100%}
+.chart-scroll{flex:1;min-height:0;overflow:auto}.plot-wrap{height:100%;min-height:280px;overflow:hidden}.chart{height:100%}
 .chart-empty{padding:0 12px;font-size:13px}.notice{flex-shrink:0;margin:0;padding:5px 8px;max-height:64px;overflow:auto;font-size:11px}
 .paste-workspace{max-width:none;padding:8px}.paste-card{padding:12px}.paste-heading{margin-bottom:10px}.paste-heading h3{font-size:14px}.paste-heading p{margin-top:4px;font-size:12px}.paste-label{margin-bottom:6px}.paste-note{margin:8px 0 10px}.paste-status{margin-top:10px}.paste-preview{margin-top:8px}.paste-preview .paste-heading{padding:10px 12px}
 @media(max-width:800px){.workspace{position:relative;grid-template-columns:minmax(0,1fr)}.sidebar{position:absolute;top:42px;bottom:6px;left:6px;width:216px;z-index:15;padding:6px;background:#f4f6fa;border:1px solid var(--line);border-radius:8px;box-shadow:4px 5px 20px #26324726}.main{grid-column:1;grid-row:1}.chart-toolbar{gap:4px}#hover-status{font-size:10px}}
@@ -129,6 +129,9 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
 
 
 .hover-row{border-radius:5px;padding:5px 6px;margin:0 -6px}.hover-row-active{background:#e9edff;box-shadow:inset 3px 0 var(--accent)}.hover-row-active .hover-name{color:#283e9e;font-weight:650}.hover-row-active strong{color:#283e9e;font-weight:700}
+
+/* Keep floating content from changing the chart scrollbars at width breakpoints. */
+.hover-card{width:max-content;max-width:min(320px,calc(100% - 16px))}
 </style>
 </head>
 <body>
@@ -978,6 +981,8 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     constructor(element) {
       this.element = element; this.handlers = {}; this.zrHandlers = {}; this.hitGrid = new Map();
       this.canvas = document.createElement('canvas'); this.canvas.setAttribute('aria-hidden', 'true');
+      // The bitmap must not contribute its previous pixel size to scrollable layout.
+      Object.assign(this.canvas.style, { position: 'absolute', inset: '0', width: '100%', height: '100%' });
       this.element.style.position = 'relative'; this.element.append(this.canvas); this.ctx = this.canvas.getContext('2d');
       this.controls = document.createElement('div'); this.controls.className = 'zoom-controls'; this.controls.hidden = true;
       this.startInput = document.createElement('input'); this.endInput = document.createElement('input');
@@ -1011,9 +1016,16 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     getWidth() { return this.width; } getHeight() { return this.height; }
     plotWidth() { return this.width - this.option.grid.left - this.option.grid.right; }
     resize() {
-      this.width = this.element.clientWidth; this.height = this.element.clientHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 3); this.canvas.width = Math.round(this.width * dpr); this.canvas.height = Math.round(this.height * dpr);
-      this.canvas.style.width = `${this.width}px`; this.canvas.style.height = `${this.height}px`; this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0); if (this.option) this.draw();
+      const width = this.element.clientWidth, height = this.element.clientHeight;
+      if (width <= 0 || height <= 0) return false;
+      const dpr = Math.min(window.devicePixelRatio || 1, 3), bitmapWidth = Math.round(width * dpr), bitmapHeight = Math.round(height * dpr);
+      if (width === this.width && height === this.height && dpr === this.pixelRatio && this.canvas.width === bitmapWidth && this.canvas.height === bitmapHeight) return false;
+      this.width = width; this.height = height; this.pixelRatio = dpr;
+      // Assigning either bitmap dimension clears the canvas, even if the value is unchanged.
+      if (this.canvas.width !== bitmapWidth) this.canvas.width = bitmapWidth;
+      if (this.canvas.height !== bitmapHeight) this.canvas.height = bitmapHeight;
+      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0); if (this.option) this.draw();
+      return true;
     }
     clear() {
       this.option = null; this.drag = null; this.controls.hidden = true; this.hitGrid.clear();
@@ -1378,7 +1390,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     cancelHoverMove();
     if (name !== 'view') hideHover();
     if (focus) $('tab-' + name).focus();
-    if (name === 'view') requestAnimationFrame(() => { chart.resize(); refreshHover(); refreshInterval(); });
+    if (name === 'view') resizeIntervalChart(true);
   }
   function setSidebarCollapsed(collapsed) {
     $('series-sidebar').hidden = collapsed;
@@ -1387,7 +1399,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     button.setAttribute('aria-expanded', String(!collapsed));
     button.title = collapsed ? '展开序列与配置' : '收起序列与配置'; button.setAttribute('aria-label', button.title);
     cancelHoverMove();
-    requestAnimationFrame(() => { if (!$('view-panel').hidden) { chart.resize(); refreshHover(); refreshInterval(); } });
+    resizeIntervalChart(true);
   }
   function pasteStatus(message, error = false) {
     $('paste-status').textContent = message;
@@ -1647,7 +1659,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
       return state.data.rows[C.nearest(state.data.rows, x)].x;
     }).sort((a, b) => a - b);
   }
-  let intervalResizePending = false;
+  let intervalResizePending = false, intervalRefreshPending = false;
   function intervalPanelLimits() {
     const width = $('chart-body').clientWidth || chart.getWidth();
     return [220, Math.max(220, width - 320)];
@@ -1666,13 +1678,16 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     const current = panel.getBoundingClientRect().width || intervalLayout.width || Math.min(600, ($('chart-body').clientWidth || chart.getWidth()) * .38);
     grip.setAttribute('aria-valuenow', Math.round(Math.max(min, Math.min(max, current))));
   }
-  function resizeIntervalChart() {
+  function resizeIntervalChart(refresh = false) {
+    intervalRefreshPending ||= refresh;
     if (intervalResizePending) return;
-    cancelHoverMove();
     intervalResizePending = true;
     requestAnimationFrame(() => {
+      const refreshOverlays = intervalRefreshPending; intervalRefreshPending = false;
       intervalResizePending = false; syncIntervalPanel();
-      if (!$('view-panel').hidden) { chart.resize(); refreshHover(); refreshInterval(); }
+      if (!$('view-panel').hidden && (chart.resize() || refreshOverlays)) {
+        cancelHoverMove(); refreshHover(); refreshInterval();
+      }
     });
   }
   function bindIntervalResize(grip, options) {
@@ -2390,7 +2405,8 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
   });
   chart.on('datazoom', event => { const z = event.batch?.[0] || event; state.zoom = [z.start ?? state.zoom[0], z.end ?? state.zoom[1]]; cancelHoverMove(); refreshHover(); refreshInterval(); });
   new ResizeObserver(() => { if (!$('view-panel').hidden) resizeIntervalChart(); }).observe($('chart'));
-  $('interval-panel-toggle').onclick = () => { intervalLayout.collapsed = !intervalLayout.collapsed; renderIntervalResults(); resizeIntervalChart(); };
+  window.addEventListener('resize', () => resizeIntervalChart());
+  $('interval-panel-toggle').onclick = () => { intervalLayout.collapsed = !intervalLayout.collapsed; renderIntervalResults(); resizeIntervalChart(true); };
   $('interval-copy').onclick = copyIntervalTable;
   bindIntervalResize($('interval-panel-resizer'), {
     direction: -1, limits: intervalPanelLimits,

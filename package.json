@@ -1,6 +1,6 @@
 {
   "name": "curve-viewer",
-  "version": "3.4.1",
+  "version": "3.4.2",
   "private": true,
   "description": "离线 Excel/CSV/JSON/TXT/PMSD 多序列曲线查看器",
   "scripts": {

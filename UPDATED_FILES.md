@@ -1,13 +1,13 @@
-# 3.4.1 更新文件清单
+# 3.4.2 更新文件清单
 
 | 文件 | 变更 |
 | --- | --- |
-| src/app.js | 浮窗序列行定位、高亮及按需滚动；稳定行更新；关闭浮窗时跳过处理 |
-| src/template.html | 移除独立序列名称提示，调整使用说明 |
-| src/style.css | 移除独立提示样式，增加浮窗行高亮样式 |
-| tests/paste-ui.test.cjs | 匹配身份、自动滚动与保留位置、关闭浮窗及高亮清理验证 |
-| package.json、package-lock.json | 版本 3.4.1 |
+| src/plot.js | Canvas 脱离布局；同尺寸不重绘；零尺寸保护与像素比例处理 |
+| src/app.js | 合并尺寸更新；区分真实尺寸变化与显式浮层恢复 |
+| src/style.css | 裁剪浮层溢出，浮窗宽度独立于位置计算 |
+| tests/plot.test.cjs、tests/paste-ui.test.cjs | 重复回调、缓冲区不清屏、零尺寸、像素比例和页面恢复验证 |
+| package.json、package-lock.json | 版本 3.4.2 |
 | README.md、RELEASE_NOTES.md、UPDATED_FILES.md | 使用与版本说明 |
 | index.html、两个 ZIP、最终结果/ | 同步交付 |
 
-171 项测试通过；Chrome 60 序列实测末尾目标行自动进入可见范围并高亮，关闭标签后不再高亮或自动打开，未发现控制台错误。已有 3.4.0 网站更新 index.html 即可。
+175 项测试通过；Chrome 多个滚动条及布局临界窗口测量收敛，浮窗开关不引起画布尺寸重设。当前环境未稳定复现原持续闪烁，需在受影响电脑复核。临时测量代码已移除。已有 3.4.1 网站更新 index.html 即可。
