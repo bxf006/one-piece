@@ -126,6 +126,9 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
 .interval-results-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}#interval-copy{font-weight:600;color:var(--accent)}
 
 .cursor-horizontal{position:absolute;pointer-events:none;border-top:1px dashed #73809a;z-index:2}
+
+
+.hover-row{border-radius:5px;padding:5px 6px;margin:0 -6px}.hover-row-active{background:#e9edff;box-shadow:inset 3px 0 var(--accent)}.hover-row-active .hover-name{color:#283e9e;font-weight:650}.hover-row-active strong{color:#283e9e;font-weight:700}
 </style>
 </head>
 <body>
@@ -221,7 +224,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
   </dialog>
   <input id="data-input" type="file" accept=".xlsx,.xls,.xlsm,.xlsb,.xltx,.xltm,.xlt,.xlw,.xml,.csv,.json,.txt,.pmsd" hidden><input id="config-input" type="file" accept=".json,application/json" multiple hidden>
   <div class="drop-overlay" id="drop-overlay" hidden>松开以导入文件<small>支持 Excel、CSV、JSON、TXT、PMSD 数据文件或 JSON 显示配置</small></div><div id="loading" class="loading" hidden><span>正在处理…</span></div><div id="toast" class="toast" role="status" hidden></div>
-  <dialog id="help-dialog"><h2>使用说明</h2><p>上传 Excel、CSV、JSON、TXT、PMSD 文件，或在“粘贴数据”中粘贴 Excel 表格。第一行为列名，第一列为时间，其余列为数值。上传的数据在浏览器内处理。保持 index.html、vendor、configs 同级，并通过 HTTP/HTTPS 网站访问。</p><p>配置分为“基础配置”和“序列”。基础配置统一保存时间格式、纵轴上下限、坐标区域、标题正则及平均值小数位数。序列配置保存勾选、颜色和全部手动坐标分配，包括未勾选但已分配的序列。两类分别记住最后选择和来源，可以使用同名配置。</p><p>展开“分类配置”并选择“基础配置”，可编辑标题正则、坐标区域和平均值小数位数；纵轴范围在“坐标范围”中调整。平均值小数位数默认为 configs/base.json 中的 averageDecimals，交付值为 3，支持 0～12 位整数。修改后立即更新平均值显示，命名保存后可复用。A/B 数值和最大、最小值继续使用原有数值显示方式，时间统计留空。</p><p>基础配置的修改会统一标记为“已修改”。切换基础配置同时应用标题正则、坐标轴及精度；切换序列配置只恢复勾选、颜色和曲线坐标分配。可以先选择配置再加载数据。没有序列配置时按 selection.json 的默认勾选项加载；交付默认为空。</p><p>本地“保存”写入 IndexedDB，同类同名更新；“导入到本地”加入配置列表，点击后应用；“导出”将当前类型的 defaults 和全部本地 configs 写入 base.json 或 selection.json，可手动替换网站中的同名文件。云端列表只读，网页不会自动上传或改写文件。配置不包含数据文件。</p><p>启动、刷新或点击云端“刷新”会读取 ./configs/base.json 和 ./configs/selection.json，默认值来自这两份 JSON。基础配置与序列配置为本版结构，不读取或迁移旧版配置。更换浏览器、地址或清理站点数据会影响本地配置，可用导出文件备份。</p><p>标题正则从原始列名处理，替换支持 $1、$2 等捕获分组，可预览、停用、取消或恢复文件默认规则。未匹配或结果为空时保留原名，无效正则不会应用。手动分配坐标组不会改变曲线勾选状态，所有手动分配随序列配置保存。</p><p>“坐标区域”从绘图区顶部向下按 0～100% 设置每组起始与终止比例，支持重叠、小数和恢复默认；“坐标范围”可设置上下限。坐标组固定使用 L（左侧）或 R（右侧），增减曲线不改变其左右位置；四个数值范围组及全高 R 自动组参与自动匹配，中部 L、底部 R、全高 L 自动组可在“曲线坐标”中手动选择。默认分组范围、左右位置、颜色及自动拓宽规则来自 base.json。曲线保留数据原始顺序，重复时间和时间回退不会被排序。</p><p>勾选“区间游标”显示 A、B 两条可自由交叉的竖线，A/B 身份和数值列不随左右位置互换，统计按两条线之间的范围计算。同一结果表显示各条已选序列在 A/B 处的实际数值，以及勾选的最大值、最小值、平均值。时间单独一行，日期和时刻分两行显示，最值和平均值单元格留空，统计数值居中。统计包含两端，逐列忽略缺失值，平均值为有效采样的算术平均。游标处缺失值显示“—”，重复时间使用原始顺序第一行。点击统计区右上角 COPY 可复制整张表，包含表头、时间行和全部已选序列，按当前精度保留所勾选的统计列，可直接粘贴到 Excel；复制时日期和时刻合并为同一个单元格，时间统计仍留空。</p><p>图上方显示 A–B 时长，按时:分:秒显示，含毫秒时保留三位，超过 24 小时不回绕；普通数值时间按秒换算，文本顺序不计算时长。可拖动竖线，或聚焦后用方向键、Home/End 移动；缩放和平移保留区间，“重置区间”在当前视野重新放置，统计面板可收起/展开，桌面可拖动左侧分隔线调整面板宽度，表头右边界可拖动调整每列宽度；宽度在当前页面中保留，窄屏结果显示在图下方。</p><p>单点竖线、水平线和跟随默认开启，显示曲线后立即出现，鼠标移动时竖线吸附采样点、水平线跟随鼠标高度。Ctrl + 中键开关水平线，关闭十字线后仍保留竖线；Ctrl + 左键固定或恢复两条线跟随，Ctrl + 右键切换标签和数值框；Ctrl + 滚轮或底部滑块缩放，普通拖动平移。侧栏按钮可收起序列和配置。点击“清空数据”清除数据、粘贴内容、预览和游标，保留已保存的基础与序列配置及其最后选择。</p><p>Excel 支持工作簿、模板、二进制表及 Excel 2003 XML，读取已保存的公式结果。PMSD 支持当前适配的 PMSAMPLE v2/标志 3 采样结构及 END1 结束块，校验 CRC 并保留无效采样断点；建议保留原文件名用于识别时区。单文件最多 50 MB，单表最多 250,000 行、512 列。</p><div class="dialog-actions"><button id="close-help" class="primary">知道了</button></div></dialog>
+  <dialog id="help-dialog"><h2>使用说明</h2><p>上传 Excel、CSV、JSON、TXT、PMSD 文件，或在“粘贴数据”中粘贴 Excel 表格。第一行为列名，第一列为时间，其余列为数值。上传的数据在浏览器内处理。保持 index.html、vendor、configs 同级，并通过 HTTP/HTTPS 网站访问。</p><p>配置分为“基础配置”和“序列”。基础配置统一保存时间格式、纵轴上下限、坐标区域、标题正则及平均值小数位数。序列配置保存勾选、颜色和全部手动坐标分配，包括未勾选但已分配的序列。两类分别记住最后选择和来源，可以使用同名配置。</p><p>展开“分类配置”并选择“基础配置”，可编辑标题正则、坐标区域和平均值小数位数；纵轴范围在“坐标范围”中调整。平均值小数位数默认为 configs/base.json 中的 averageDecimals，交付值为 3，支持 0～12 位整数。修改后立即更新平均值显示，命名保存后可复用。A/B 数值和最大、最小值继续使用原有数值显示方式，时间统计留空。</p><p>基础配置的修改会统一标记为“已修改”。切换基础配置同时应用标题正则、坐标轴及精度；切换序列配置只恢复勾选、颜色和曲线坐标分配。可以先选择配置再加载数据。没有序列配置时按 selection.json 的默认勾选项加载；交付默认为空。</p><p>本地“保存”写入 IndexedDB，同类同名更新；“导入到本地”加入配置列表，点击后应用；“导出”将当前类型的 defaults 和全部本地 configs 写入 base.json 或 selection.json，可手动替换网站中的同名文件。云端列表只读，网页不会自动上传或改写文件。配置不包含数据文件。</p><p>启动、刷新或点击云端“刷新”会读取 ./configs/base.json 和 ./configs/selection.json，默认值来自这两份 JSON。基础配置与序列配置为本版结构，不读取或迁移旧版配置。更换浏览器、地址或清理站点数据会影响本地配置，可用导出文件备份。</p><p>标题正则从原始列名处理，替换支持 $1、$2 等捕获分组，可预览、停用、取消或恢复文件默认规则。未匹配或结果为空时保留原名，无效正则不会应用。手动分配坐标组不会改变曲线勾选状态，所有手动分配随序列配置保存。</p><p>“坐标区域”从绘图区顶部向下按 0～100% 设置每组起始与终止比例，支持重叠、小数和恢复默认；“坐标范围”可设置上下限。坐标组固定使用 L（左侧）或 R（右侧），增减曲线不改变其左右位置；四个数值范围组及全高 R 自动组参与自动匹配，中部 L、底部 R、全高 L 自动组可在“曲线坐标”中手动选择。默认分组范围、左右位置、颜色及自动拓宽规则来自 base.json。曲线保留数据原始顺序，重复时间和时间回退不会被排序。</p><p>勾选“区间游标”显示 A、B 两条可自由交叉的竖线，A/B 身份和数值列不随左右位置互换，统计按两条线之间的范围计算。同一结果表显示各条已选序列在 A/B 处的实际数值，以及勾选的最大值、最小值、平均值。时间单独一行，日期和时刻分两行显示，最值和平均值单元格留空，统计数值居中。统计包含两端，逐列忽略缺失值，平均值为有效采样的算术平均。游标处缺失值显示“—”，重复时间使用原始顺序第一行。点击统计区右上角 COPY 可复制整张表，包含表头、时间行和全部已选序列，按当前精度保留所勾选的统计列，可直接粘贴到 Excel；复制时日期和时刻合并为同一个单元格，时间统计仍留空。</p><p>图上方显示 A–B 时长，按时:分:秒显示，含毫秒时保留三位，超过 24 小时不回绕；普通数值时间按秒换算，文本顺序不计算时长。可拖动竖线，或聚焦后用方向键、Home/End 移动；缩放和平移保留区间，“重置区间”在当前视野重新放置，统计面板可收起/展开，桌面可拖动左侧分隔线调整面板宽度，表头右边界可拖动调整每列宽度；宽度在当前页面中保留，窄屏结果显示在图下方。</p><p>鼠标靠近曲线时，在现有序列和值浮窗中高亮对应行；行不在可见范围时自动滚动浮窗，移开后取消高亮。浮窗关闭时不做定位或滚动，也不会自动打开；锁定跟随后浮窗可见时仍可定位，缺失数据断点不连线识别。单点竖线、水平线和跟随默认开启，显示曲线后立即出现，鼠标移动时竖线吸附采样点、水平线跟随鼠标高度。Ctrl + 中键开关水平线，关闭十字线后仍保留竖线；Ctrl + 左键固定或恢复两条线跟随，Ctrl + 右键切换标签和数值框；Ctrl + 滚轮或底部滑块缩放，普通拖动平移。侧栏按钮可收起序列和配置。点击“清空数据”清除数据、粘贴内容、预览和游标，保留已保存的基础与序列配置及其最后选择。</p><p>Excel 支持工作簿、模板、二进制表及 Excel 2003 XML，读取已保存的公式结果。PMSD 支持当前适配的 PMSAMPLE v2/标志 3 采样结构及 END1 结束块，校验 CRC 并保留无效采样断点；建议保留原文件名用于识别时区。单文件最多 50 MB，单表最多 250,000 行、512 列。</p><div class="dialog-actions"><button id="close-help" class="primary">知道了</button></div></dialog>
   <script src="vendor/jszip.min.js"></script>
   <script src="vendor/xlsx.full.min.js"></script>
   <script>/* Local data adapters. Excel parsing: SheetJS CE (Apache-2.0); ZIP handling: JSZip (MIT). */
@@ -954,9 +957,26 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
 </script><script>/* Canvas time-series renderer, kept local with no remote dependencies. */
 (function () {
   'use strict';
+  const HIT_CELL = 32;
+  function clipSegment(x1, y1, x2, y2, left, top, right, bottom) {
+    if (![x1, y1, x2, y2].every(Number.isFinite)) return null;
+    const dx = x2 - x1, dy = y2 - y1;
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return null;
+    let from = 0, to = 1;
+    for (const [p, q] of [[-dx, x1 - left], [dx, right - x1], [-dy, y1 - top], [dy, bottom - y1]]) {
+      if (p === 0) { if (q < 0) return null; }
+      else {
+        const ratio = q / p;
+        if (p < 0) from = Math.max(from, ratio); else to = Math.min(to, ratio);
+        if (from > to) return null;
+      }
+    }
+    const clampX = x => Math.max(left, Math.min(right, x)), clampY = y => Math.max(top, Math.min(bottom, y));
+    return [clampX(x1 + from * dx), clampY(y1 + from * dy), clampX(x1 + to * dx), clampY(y1 + to * dy)];
+  }
   class Plot {
     constructor(element) {
-      this.element = element; this.handlers = {}; this.zrHandlers = {};
+      this.element = element; this.handlers = {}; this.zrHandlers = {}; this.hitGrid = new Map();
       this.canvas = document.createElement('canvas'); this.canvas.setAttribute('aria-hidden', 'true');
       this.element.style.position = 'relative'; this.element.append(this.canvas); this.ctx = this.canvas.getContext('2d');
       this.controls = document.createElement('div'); this.controls.className = 'zoom-controls'; this.controls.hidden = true;
@@ -996,7 +1016,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
       this.canvas.style.width = `${this.width}px`; this.canvas.style.height = `${this.height}px`; this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0); if (this.option) this.draw();
     }
     clear() {
-      this.option = null; this.drag = null; this.controls.hidden = true;
+      this.option = null; this.drag = null; this.controls.hidden = true; this.hitGrid.clear();
       this.ctx.clearRect(0, 0, this.width, this.height);
     }
     setOption(option) {
@@ -1019,8 +1039,40 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
       const height = fullHeight * (band[1] - band[0]);
       return { top: g.top + fullHeight * band[0], bottom: g.top + fullHeight * band[1], height, ticks: Math.max(1, Math.min(5, Math.floor(height / 24))) };
     }
+    indexSegment(seriesIndex, x1, y1, x2, y2, area) {
+      const g = this.option.grid, clipped = clipSegment(x1, y1, x2, y2, g.left, area.top, this.width - g.right, area.bottom);
+      if (!clipped) return;
+      const [ax, ay, bx, by] = clipped, record = { seriesIndex, ax, ay, bx, by };
+      // Sample cells along the clipped segment. Querying neighbouring cells covers gaps between samples.
+      const steps = Math.max(1, Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) / (HIT_CELL / 2)));
+      let previous;
+      for (let i = 0; i <= steps; i++) {
+        const key = `${Math.floor((ax + (bx - ax) * i / steps) / HIT_CELL)},${Math.floor((ay + (by - ay) * i / steps) / HIT_CELL)}`;
+        if (key === previous) continue; previous = key;
+        if (!this.hitGrid.has(key)) this.hitGrid.set(key, []);
+        this.hitGrid.get(key).push(record);
+      }
+    }
+    seriesAtPixel(x, y, tolerance = 6) {
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(tolerance) || tolerance < 0 || !this.containPixel({}, [x, y])) return null;
+      const column = Math.floor(x / HIT_CELL), row = Math.floor(y / HIT_CELL), radius = Math.ceil((tolerance + HIT_CELL / 4) / HIT_CELL), candidates = new Set();
+      for (let dx = -radius; dx <= radius; dx++) for (let dy = -radius; dy <= radius; dy++) {
+        for (const record of this.hitGrid.get(`${column + dx},${row + dy}`) || []) candidates.add(record);
+      }
+      let nearest = null, distanceSquared = tolerance * tolerance;
+      for (const record of candidates) {
+        const { ax, ay, bx, by } = record, dx = bx - ax, dy = by - ay, length = dx * dx + dy * dy;
+        const ratio = length ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / length)) : 0;
+        const distance = (x - ax - ratio * dx) ** 2 + (y - ay - ratio * dy) ** 2;
+        if (distance <= distanceSquared && (!nearest || distance < distanceSquared - 1e-9 || record.seriesIndex >= nearest.seriesIndex)) {
+          nearest = record; distanceSquared = distance;
+        }
+      }
+      return nearest ? this.option.series[nearest.seriesIndex] : null;
+    }
     draw() {
       const o = this.option, ctx = this.ctx, g = o.grid, top = g.top, bottom = this.height - g.bottom, right = this.width - g.right, height = bottom - top;
+      this.hitGrid.clear();
       ctx.clearRect(0, 0, this.width, this.height); ctx.lineWidth = 1; ctx.font = '11px "Segoe UI", "Microsoft YaHei", sans-serif';
       const line = (x1, y1, x2, y2, color, dashed = false) => { ctx.strokeStyle = color; ctx.setLineDash(dashed ? [3, 4] : []); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
       const grids = new Set();
@@ -1048,19 +1100,21 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
       }
       line(g.left, bottom, right, bottom, '#dfe5ef');
       ctx.save(); ctx.beginPath(); ctx.rect(g.left, top - 2, this.plotWidth(), height + 4); ctx.clip();
-      for (const series of o.series) {
+      for (const [seriesIndex, series] of o.series.entries()) {
         const axis = o.yAxis[series.yAxisIndex], area = this.axisBounds(axis);
         ctx.save(); ctx.beginPath(); ctx.rect(g.left, area.top, this.plotWidth(), area.height); ctx.clip();
         ctx.strokeStyle = series.lineStyle.color; ctx.fillStyle = series.lineStyle.color; ctx.lineWidth = series.lineStyle.width; ctx.setLineDash([]); ctx.beginPath();
-        let active = false;
+        let active = false, previousX, previousY;
         for (let i = 0; i < series.data.length; i++) {
           const [x, y] = series.data[i];
           if (y === null || !Number.isFinite(y)) { active = false; continue; }
           // Rows retain source order; later points may return into the visible interval.
           const px = this.convertToPixel({}, x), py = area.bottom - (y - axis.min) / (axis.max - axis.min) * area.height;
+          if (active) this.indexSegment(seriesIndex, previousX, previousY, px, py, area);
           if (active) ctx.lineTo(px, py); else ctx.moveTo(px, py); active = true;
+          previousX = px; previousY = py;
           const isolated = (i === 0 || series.data[i - 1][1] === null) && (i === series.data.length - 1 || series.data[i + 1][1] === null);
-          if (isolated) { ctx.fillRect(px - 2, py - 2, 4, 4); }
+          if (isolated) { ctx.fillRect(px - 2, py - 2, 4, 4); this.indexSegment(seriesIndex, px, py, px, py, area); }
         }
         ctx.stroke(); ctx.restore();
       }
@@ -1238,12 +1292,13 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
   let intervalCopyPending = false;
   const INTERVAL_METRICS = { max: '最大值', min: '最小值', mean: '平均值' };
   let hoverPending = false, hoverEpoch = 0, pointer = null;
+  let seriesFocusInside = false, activeHoverRow = null, hoverCardData = null, hoverCardSeries = [], hoverCardTime = null;
+  const hoverCardRows = new Map();
   let toastTimer;
   function notify(message, error = false) {
     const box = $('toast'); box.textContent = message; box.classList.toggle('error', error); box.hidden = false;
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { box.hidden = true; }, error ? 9000 : 5000);
   }
-  function escapeHTML(value) { return String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]); }
   function busy(value) {
     state.busy = value; $('loading').hidden = !(value || state.configBusy); $('clear-data').disabled = value || !state.data;
     $('axis-region-settings').disabled = $('regex-settings').disabled = value; renderConfigs();
@@ -1422,8 +1477,15 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     $('series-list').replaceChildren(fragment);
   }
   function hideHover() { $('hover-card').hidden = $('cursor-line').hidden = $('cursor-horizontal').hidden = $('cursor-label').hidden = true; }
-  function cancelHoverMove() { hoverEpoch++; hoverPending = false; pointer = null; }
-  function clearHover() { cancelHoverMove(); hover.point = null; hideHover(); }
+  function clearSeriesFocus() {
+    seriesFocusInside = false;
+    activeHoverRow?.classList.toggle('hover-row-active', false); activeHoverRow = null;
+  }
+  function cancelHoverMove() { hoverEpoch++; hoverPending = false; pointer = null; clearSeriesFocus(); }
+  function clearHover() {
+    cancelHoverMove(); hover.point = null; hideHover();
+    hoverCardData = hoverCardTime = null; hoverCardSeries = []; hoverCardRows.clear(); $('hover-card').replaceChildren();
+  }
   function updateHoverStatus() { $('hover-status').textContent = `跟随：${hover.following ? '开' : '关'} · 十字线：${hover.crosshair ? '开' : '关'} · 标签：${hover.labels ? '开' : '关'}`; }
   function axisPosition(index) {
     const side = state.axes[index].side, number = state.axes.slice(0, index + 1).filter(axis => axis.side === side).length;
@@ -1606,6 +1668,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
   }
   function resizeIntervalChart() {
     if (intervalResizePending) return;
+    cancelHoverMove();
     intervalResizePending = true;
     requestAnimationFrame(() => {
       intervalResizePending = false; syncIntervalPanel();
@@ -1956,7 +2019,7 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     $('config-name').value = state.configNames[state.configType];
     $('time-mode').value = $('paste-time-mode').value = state.lastMode;
     $('sheet-select').replaceChildren(); $('sheet-select').hidden = true;
-    $('hover-card').innerHTML = ''; $('cursor-label').textContent = '';
+    $('cursor-label').textContent = '';
     axisEditors = []; resetAllLimits = false; $('axis-fields').replaceChildren(); clearAxisError();
     if ($('axis-dialog').open) $('axis-dialog').close();
     axisAssignmentDraft = {}; $('series-axis-list').replaceChildren(); $('series-axis-search').value = '';
@@ -2235,11 +2298,30 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     horizontal.style.cssText = `left:${left}px;top:${pixelY}px;width:${width - left - right}px`;
     const label = $('cursor-label'), card = $('hover-card');
     label.hidden = card.hidden = !hover.labels;
-    if (!hover.labels) return;
+    if (!hover.labels) { clearSeriesFocus(); return; }
     label.textContent = timeText(row, true); label.style.left = `${Math.min(width - 95, Math.max(95, pixelX))}px`; label.style.top = `${height - bottom + 2}px`;
     card.style.maxHeight = `${height - 16}px`;
     const selected = selectedSeries();
-    card.innerHTML = `<div class="hover-time">${escapeHTML(timeText(row))} <span style="font-weight:400;color:#909aaa">· 第 ${row.sourceRow} 行</span></div>` + selected.map(s => `<div class="hover-row"><span class="swatch" style="background:${s.color}"></span><span class="hover-name">${escapeHTML(s.label)}</span><strong>${C.formatNumber(row.values[data.series.indexOf(s)])}</strong></div>`).join('');
+    // Retain the same rows while the pointer moves so highlighting and scroll position survive value updates.
+    if (hoverCardData !== data || selected.length !== hoverCardSeries.length || selected.some((s, i) => s.key !== hoverCardSeries[i].key)) {
+      clearSeriesFocus(); hoverCardRows.clear(); hoverCardData = data; hoverCardSeries = selected;
+      const fragment = document.createDocumentFragment();
+      hoverCardTime = document.createElement('div'); hoverCardTime.className = 'hover-time'; fragment.append(hoverCardTime);
+      for (const s of selected) {
+        const element = document.createElement('div'); element.className = 'hover-row'; element.setAttribute('data-series-id', s.key);
+        const swatch = document.createElement('span'), name = document.createElement('span'), value = document.createElement('strong');
+        swatch.className = 'swatch'; name.className = 'hover-name';
+        element.append(swatch, name, value); fragment.append(element);
+        hoverCardRows.set(s.key, { element, swatch, name, value });
+      }
+      card.replaceChildren(fragment);
+    }
+    hoverCardTime.textContent = `${timeText(row)} · 第 ${row.sourceRow} 行`;
+    for (const s of selected) {
+      const entry = hoverCardRows.get(s.key);
+      entry.swatch.style.background = s.color; entry.name.textContent = entry.name.title = s.label;
+      entry.value.textContent = C.formatNumber(row.values[data.series.indexOf(s)]);
+    }
     // Keep the saved data point anchored when resizing or changing the view.
     const cardWidth = card.offsetWidth;
     card.style.left = `${pixelX + cardWidth + 20 < width ? pixelX + 18 : Math.max(8, pixelX - cardWidth - 18)}px`;
@@ -2249,25 +2331,46 @@ button.axis-tag{flex-shrink:0;min-height:23px;padding:2px 6px;white-space:nowrap
     const rect = $('chart').getBoundingClientRect();
     return { offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top };
   }
+  function refreshSeriesFocus(position) {
+    const card = $('hover-card');
+    if (!seriesFocusInside || !hover.labels || card.hidden) return clearSeriesFocus();
+    const series = chart.seriesAtPixel(position.offsetX, position.offsetY);
+    const entry = series && hoverCardRows.get(series.id);
+    if (!entry) return clearSeriesFocus();
+    if (activeHoverRow !== entry.element) {
+      activeHoverRow?.classList.toggle('hover-row-active', false);
+      activeHoverRow = entry.element; activeHoverRow.classList.toggle('hover-row-active', true);
+    }
+    const top = entry.element.offsetTop, bottom = top + entry.element.offsetHeight, padding = 6;
+    if (top < card.scrollTop) card.scrollTop = Math.max(0, top - padding);
+    else if (bottom > card.scrollTop + card.clientHeight) card.scrollTop = Math.max(0, bottom - card.clientHeight + padding);
+  }
   // Delegate to the wrapper so shortcuts also work over the retained value card.
   $('plot-wrap').addEventListener('mousemove', event => {
     const position = plotPointer(event);
-    if (interval.drag || !hover.following || !insidePlot(position)) return;
+    if (interval.drag || !insidePlot(position)) return clearSeriesFocus();
+    if ($('hover-card').contains?.(event.target)) clearSeriesFocus();
+    else seriesFocusInside = true;
     pointer = position;
     if (!hoverPending) {
       hoverPending = true; const epoch = hoverEpoch;
       requestAnimationFrame(() => {
         if (epoch !== hoverEpoch) return;
         hoverPending = false;
-        if (hover.following && pointer) captureHover(pointer);
+        if (pointer) {
+          if (hover.following) captureHover(pointer);
+          refreshSeriesFocus(pointer);
+        }
       });
     }
   });
+  $('plot-wrap').addEventListener('mouseleave', clearSeriesFocus);
   $('plot-wrap').addEventListener('click', event => {
     const position = plotPointer(event);
     if (!event.ctrlKey || event.button !== 0 || !insidePlot(position)) return;
     event.preventDefault(); cancelHoverMove(); hover.following = !hover.following;
     if (hover.following) captureHover(position);
+    seriesFocusInside = true; refreshSeriesFocus(position);
     updateHoverStatus();
   });
   $('plot-wrap').addEventListener('mousedown', event => {

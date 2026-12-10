@@ -114,3 +114,54 @@ test('canvas places every axis according to its configured side instead of array
   assert.deepEqual(axisNames.map(call=>call.args.slice(0,3)),[['first R',770,35],['second R',839,21],['third L',60,35]]);
   assert.equal(calls.filter(call=>call.name==='fillText'&&call.args[1]===779).length,6);
 });
+
+
+test('series picking uses distance to line segments between samples and chooses the nearest visible curve', () => {
+  const {chart,option}=setupPlot();
+  const first={...option.series[0],id:'first',name:'上升'},second={...option.series[0],id:'second',name:'下降',data:[[0,1.5],[5,0.5],[10,-0.5]]};
+  chart.setOption({...option,series:[first]});
+  for(const t of [0.03,0.2,0.503,0.9,0.97]) {
+    const x=60+710*t,y=420-370*t;
+    assert.equal(chart.seriesAtPixel(x,y+5)?.name,'上升');
+    assert.equal(chart.seriesAtPixel(x,y+9),null);
+  }
+  chart.setOption({...option,series:[first,second]});
+  assert.equal(chart.seriesAtPixel(415,235)?.name,'下降');
+  assert.equal(chart.seriesAtPixel(237.5,327.5)?.name,'上升');
+  assert.equal(chart.seriesAtPixel(237.5,142.5)?.name,'下降');
+  assert.equal(chart.seriesAtPixel(59,235),null);assert.equal(chart.seriesAtPixel(NaN,235),null);
+});
+
+test('series picking respects missing-data gaps and still recognizes isolated visible samples', () => {
+  const {chart,option}=setupPlot();
+  const series={...option.series[0],name:'有缺失',data:[[0,0.5],[3,0.5],[4,null],[6,0.5],[10,0.5]]};
+  chart.setOption({...option,series:[series]});
+  assert.equal(chart.seriesAtPixel(chart.convertToPixel({},2),235)?.name,'有缺失');
+  assert.equal(chart.seriesAtPixel(chart.convertToPixel({},4.5),235),null);
+  chart.setOption({...option,series:[{...series,data:[[0,null],[2,0.5],[4,null],[6,1],[8,null]]}]});
+  assert.equal(chart.seriesAtPixel(chart.convertToPixel({},2),235)?.name,'有缺失');
+  assert.equal(chart.seriesAtPixel(chart.convertToPixel({},4),235),null);
+});
+
+test('series picking clips to each axis band and rebuilds its positions when resized', () => {
+  const {chart,option}=setupPlot();
+  const band=[0,0.25],axis={...option.yAxis[0],min:0,max:1,band};
+  chart.setOption({...option,yAxis:[axis],series:[{...option.series[0],name:'分区曲线',data:[[0,-1],[10,2]]}]});
+  const area=chart.axisBounds(axis),x=chart.convertToPixel({},5),y=(area.top+area.bottom)/2;
+  assert.equal(chart.seriesAtPixel(x,y)?.name,'分区曲线');
+  assert.equal(chart.seriesAtPixel(chart.convertToPixel({},2),area.bottom+37),null);
+  chart.element.clientHeight=900;chart.resize();
+  const next=chart.axisBounds(axis),nextY=(next.top+next.bottom)/2;
+  assert.equal(chart.seriesAtPixel(x,nextY)?.name,'分区曲线');assert.equal(chart.seriesAtPixel(x,y),null);
+});
+
+test('series picking retains source-order segments returning into zoom and discards old series after redraw or clear', () => {
+  const {chart,option}=setupPlot();
+  const series={...option.series[0],name:'回退时间',data:[[8,0],[9,1],[5,2],[1,3],[0,4],[6,5]]};
+  chart.setOption({...option,dataZoom:[{start:40,end:60}],yAxis:[{...option.yAxis[0],min:0,max:5}],series:[series]});
+  const x=chart.convertToPixel({},5.5),y=420-1.875/5*370;
+  assert.equal(chart.seriesAtPixel(x,y)?.name,'回退时间');
+  chart.setOption({...option,series:[]});assert.equal(chart.seriesAtPixel(x,y),null);
+  chart.setOption({...option,series:[{...option.series[0],name:'新曲线'}]});assert.equal(chart.seriesAtPixel(415,235)?.name,'新曲线');
+  chart.clear();assert.equal(chart.seriesAtPixel(415,235),null);
+});

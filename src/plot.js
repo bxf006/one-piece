@@ -1,9 +1,26 @@
 /* Canvas time-series renderer, kept local with no remote dependencies. */
 (function () {
   'use strict';
+  const HIT_CELL = 32;
+  function clipSegment(x1, y1, x2, y2, left, top, right, bottom) {
+    if (![x1, y1, x2, y2].every(Number.isFinite)) return null;
+    const dx = x2 - x1, dy = y2 - y1;
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return null;
+    let from = 0, to = 1;
+    for (const [p, q] of [[-dx, x1 - left], [dx, right - x1], [-dy, y1 - top], [dy, bottom - y1]]) {
+      if (p === 0) { if (q < 0) return null; }
+      else {
+        const ratio = q / p;
+        if (p < 0) from = Math.max(from, ratio); else to = Math.min(to, ratio);
+        if (from > to) return null;
+      }
+    }
+    const clampX = x => Math.max(left, Math.min(right, x)), clampY = y => Math.max(top, Math.min(bottom, y));
+    return [clampX(x1 + from * dx), clampY(y1 + from * dy), clampX(x1 + to * dx), clampY(y1 + to * dy)];
+  }
   class Plot {
     constructor(element) {
-      this.element = element; this.handlers = {}; this.zrHandlers = {};
+      this.element = element; this.handlers = {}; this.zrHandlers = {}; this.hitGrid = new Map();
       this.canvas = document.createElement('canvas'); this.canvas.setAttribute('aria-hidden', 'true');
       this.element.style.position = 'relative'; this.element.append(this.canvas); this.ctx = this.canvas.getContext('2d');
       this.controls = document.createElement('div'); this.controls.className = 'zoom-controls'; this.controls.hidden = true;
@@ -43,7 +60,7 @@
       this.canvas.style.width = `${this.width}px`; this.canvas.style.height = `${this.height}px`; this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0); if (this.option) this.draw();
     }
     clear() {
-      this.option = null; this.drag = null; this.controls.hidden = true;
+      this.option = null; this.drag = null; this.controls.hidden = true; this.hitGrid.clear();
       this.ctx.clearRect(0, 0, this.width, this.height);
     }
     setOption(option) {
@@ -66,8 +83,40 @@
       const height = fullHeight * (band[1] - band[0]);
       return { top: g.top + fullHeight * band[0], bottom: g.top + fullHeight * band[1], height, ticks: Math.max(1, Math.min(5, Math.floor(height / 24))) };
     }
+    indexSegment(seriesIndex, x1, y1, x2, y2, area) {
+      const g = this.option.grid, clipped = clipSegment(x1, y1, x2, y2, g.left, area.top, this.width - g.right, area.bottom);
+      if (!clipped) return;
+      const [ax, ay, bx, by] = clipped, record = { seriesIndex, ax, ay, bx, by };
+      // Sample cells along the clipped segment. Querying neighbouring cells covers gaps between samples.
+      const steps = Math.max(1, Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) / (HIT_CELL / 2)));
+      let previous;
+      for (let i = 0; i <= steps; i++) {
+        const key = `${Math.floor((ax + (bx - ax) * i / steps) / HIT_CELL)},${Math.floor((ay + (by - ay) * i / steps) / HIT_CELL)}`;
+        if (key === previous) continue; previous = key;
+        if (!this.hitGrid.has(key)) this.hitGrid.set(key, []);
+        this.hitGrid.get(key).push(record);
+      }
+    }
+    seriesAtPixel(x, y, tolerance = 6) {
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(tolerance) || tolerance < 0 || !this.containPixel({}, [x, y])) return null;
+      const column = Math.floor(x / HIT_CELL), row = Math.floor(y / HIT_CELL), radius = Math.ceil((tolerance + HIT_CELL / 4) / HIT_CELL), candidates = new Set();
+      for (let dx = -radius; dx <= radius; dx++) for (let dy = -radius; dy <= radius; dy++) {
+        for (const record of this.hitGrid.get(`${column + dx},${row + dy}`) || []) candidates.add(record);
+      }
+      let nearest = null, distanceSquared = tolerance * tolerance;
+      for (const record of candidates) {
+        const { ax, ay, bx, by } = record, dx = bx - ax, dy = by - ay, length = dx * dx + dy * dy;
+        const ratio = length ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / length)) : 0;
+        const distance = (x - ax - ratio * dx) ** 2 + (y - ay - ratio * dy) ** 2;
+        if (distance <= distanceSquared && (!nearest || distance < distanceSquared - 1e-9 || record.seriesIndex >= nearest.seriesIndex)) {
+          nearest = record; distanceSquared = distance;
+        }
+      }
+      return nearest ? this.option.series[nearest.seriesIndex] : null;
+    }
     draw() {
       const o = this.option, ctx = this.ctx, g = o.grid, top = g.top, bottom = this.height - g.bottom, right = this.width - g.right, height = bottom - top;
+      this.hitGrid.clear();
       ctx.clearRect(0, 0, this.width, this.height); ctx.lineWidth = 1; ctx.font = '11px "Segoe UI", "Microsoft YaHei", sans-serif';
       const line = (x1, y1, x2, y2, color, dashed = false) => { ctx.strokeStyle = color; ctx.setLineDash(dashed ? [3, 4] : []); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
       const grids = new Set();
@@ -95,19 +144,21 @@
       }
       line(g.left, bottom, right, bottom, '#dfe5ef');
       ctx.save(); ctx.beginPath(); ctx.rect(g.left, top - 2, this.plotWidth(), height + 4); ctx.clip();
-      for (const series of o.series) {
+      for (const [seriesIndex, series] of o.series.entries()) {
         const axis = o.yAxis[series.yAxisIndex], area = this.axisBounds(axis);
         ctx.save(); ctx.beginPath(); ctx.rect(g.left, area.top, this.plotWidth(), area.height); ctx.clip();
         ctx.strokeStyle = series.lineStyle.color; ctx.fillStyle = series.lineStyle.color; ctx.lineWidth = series.lineStyle.width; ctx.setLineDash([]); ctx.beginPath();
-        let active = false;
+        let active = false, previousX, previousY;
         for (let i = 0; i < series.data.length; i++) {
           const [x, y] = series.data[i];
           if (y === null || !Number.isFinite(y)) { active = false; continue; }
           // Rows retain source order; later points may return into the visible interval.
           const px = this.convertToPixel({}, x), py = area.bottom - (y - axis.min) / (axis.max - axis.min) * area.height;
+          if (active) this.indexSegment(seriesIndex, previousX, previousY, px, py, area);
           if (active) ctx.lineTo(px, py); else ctx.moveTo(px, py); active = true;
+          previousX = px; previousY = py;
           const isolated = (i === 0 || series.data[i - 1][1] === null) && (i === series.data.length - 1 || series.data[i + 1][1] === null);
-          if (isolated) { ctx.fillRect(px - 2, py - 2, 4, 4); }
+          if (isolated) { ctx.fillRect(px - 2, py - 2, 4, 4); this.indexSegment(seriesIndex, px, py, px, py, area); }
         }
         ctx.stroke(); ctx.restore();
       }

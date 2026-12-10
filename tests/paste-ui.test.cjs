@@ -46,7 +46,7 @@ async function setup(configs = [], lastConfigName = '', options = {}) {
   const windowEvents = {};
   class Element {
     constructor(tag = 'div') {
-      this.tagName = tag; this.children = []; this.attributes = {}; this.style = {}; this.value = ''; this.hidden = false; this.events = {}; this.offsetWidth = 240; this.offsetHeight = 100;
+      this.tagName = tag; this.children = []; this.attributes = {}; this.style = {}; this.value = ''; this.hidden = false; this.events = {}; this.offsetWidth = 240; this.offsetHeight = 100; this.offsetTop = 0; this.scrollTop = 0; this.clientHeight = 100;
       const classes = new Set();
       this.classList = { toggle: (name, yes) => yes ? classes.add(name) : classes.delete(name), contains: name => classes.has(name) };
     }
@@ -80,6 +80,7 @@ async function setup(configs = [], lastConfigName = '', options = {}) {
     getZr: () => ({ on() {} }), on(name, callback) { this.handlers[name] = callback; },
     dispatchAction(action) { if (!this.option) return; Object.assign(this.option.dataZoom[0], { start: action.start, end: action.end }); this.handlers.datazoom?.(action); },
     getWidth() { return this.width; }, getHeight() { return this.height; },
+    seriesAtPixel(x, y) { return options.seriesAtPixel?.(x, y, this.option) || null; },
     domain() { const [min, max] = this.option.domain, zoom = this.option.dataZoom[0]; return [min + (max - min) * zoom.start / 100, min + (max - min) * zoom.end / 100]; },
     convertToPixel(_, x) { const [lo, hi] = this.domain(), g = this.option.grid; return g.left + (x - lo) / (hi - lo) * (this.width - g.left - g.right); },
     convertFromPixel(_, x) { const [lo, hi] = this.domain(), g = this.option.grid; return lo + (x - g.left) / (this.width - g.left - g.right) * (hi - lo); },
@@ -685,7 +686,7 @@ test('source row order and first duplicate hover remain correct through paste, c
   const points = () => Array.from(chart.option.series[0].data, point => Array.from(point));
   assert.deepEqual(points(), rows); assert.deepEqual(Array.from(chart.option.domain), [0, 20]);
   mouse(get, 'click', chart.convertToPixel({}, 8), 150, { ctrlKey: true });
-  assert.match(get('hover-card').innerHTML, /第 2 行/); assert.match(get('hover-card').innerHTML, />80</);
+  assert.match(get('hover-card').textContent, /第 2 行/); assert.equal(get('hover-card').children[1].children[2].textContent, '80');
   get('time-mode').value = 'number'; get('time-mode').onchange(); assert.deepEqual(points(), rows);
   await get('config-list').children[0].children[0].events.click(); assert.deepEqual(points(), rows);
 });
@@ -702,7 +703,7 @@ test('clear data removes curves, paste, ranges and queued hover while keeping sa
   assert.equal(chart.option, null); assert.equal(get('selection-count').textContent, '0 / 0');
   assert.equal(get('paste-input').value, ''); assert.equal(get('paste-preview').hidden, true); assert.equal(get('paste-preview-table').children.length, 0);
   for (const id of ['cursor-line', 'cursor-horizontal', 'cursor-label', 'hover-card']) assert.equal(get(id).hidden, true);
-  assert.equal(get('hover-card').innerHTML, ''); assert.equal(get('axis-legend').children.length, 0);
+  assert.equal(get('hover-card').textContent, ''); assert.equal(get('axis-legend').children.length, 0);
   assert.equal(get('sheet-select').children.length, 0); assert.equal(get('data-notice').hidden, true);
   assert.equal(get('clear-data').disabled, true); assert.match(get('hover-status').textContent, /跟随：开 · 十字线：开/);
   assert.deepEqual(app.savedConfigs(), [C.validateProfile(config),base]); assert.equal(app.lastConfig(), '温度');
@@ -784,11 +785,11 @@ test('following starts enabled, ordinary moves track data and Ctrl-left freezes 
 test('leaving the plot keeps markers; Ctrl-right only toggles labels and keeps the dashed line', async () => {
   const app = await setup(), { get } = app; await hoverData(app);
   mouse(get, 'mousemove', 400, 150);
-  const fixed = get('cursor-line').style.cssText, html = get('hover-card').innerHTML;
+  const fixed = get('cursor-line').style.cssText, text = get('hover-card').textContent;
   mouse(get, 'mousemove', 5); mouse(get, 'mousemove', 400, 480); mouse(get, 'mouseleave');
   assert.equal(get('cursor-line').style.cssText, fixed);
   assert.equal(get('cursor-line').hidden, false); assert.equal(get('cursor-label').hidden, false); assert.equal(get('hover-card').hidden, false);
-  assert.equal(get('hover-card').innerHTML, html);
+  assert.equal(get('hover-card').textContent, text);
   assert.equal(mouse(get, 'contextmenu', 400, 150, { button: 2 }), false);
   assert.equal(mouse(get, 'contextmenu', 5, 150, { button: 2, ctrlKey: true }), false);
   assert.equal(mouse(get, 'contextmenu', 400, 150, { button: 2, ctrlKey: true }), true);
@@ -801,7 +802,7 @@ test('leaving the plot keeps markers; Ctrl-right only toggles labels and keeps t
   mouse(get, 'contextmenu', 100, 150, { button: 2, ctrlKey: true });
   assert.equal(get('cursor-line').style.cssText, lastLine);
   assert.equal(get('cursor-label').hidden, false); assert.equal(get('cursor-label').textContent, '20');
-  assert.equal(get('hover-card').hidden, false); assert.match(get('hover-card').innerHTML, />40</);
+  assert.equal(get('hover-card').hidden, false); assert.equal(get('hover-card').children[1].children[2].textContent, '40');
   mouse(get, 'mouseleave'); assert.equal(get('hover-card').hidden, false);
 });
 
@@ -819,7 +820,7 @@ test('queued moves cannot revive a stopped cursor or markers from previous data'
   get('select-all').onclick();
   app.flushFrames();
   assert.equal(get('cursor-line').hidden, false); assert.equal(get('cursor-horizontal').hidden, false);
-  assert.equal(get('cursor-label').textContent, '100'); assert.match(get('hover-card').innerHTML, /第 2 行/);
+  assert.equal(get('cursor-label').textContent, '100'); assert.match(get('hover-card').textContent, /第 2 行/);
   mouse(get, 'mousemove', 700); assert.equal(get('cursor-label').textContent, '200');
 });
 
@@ -1427,4 +1428,59 @@ test('crosshair keeps its height when frozen, scales on resize and cannot reappe
   get('select-all').onclick();assert.equal(get('cursor-horizontal').hidden,true);assert.equal(get('cursor-line').hidden,false);
   get('clear-data').onclick();assert.equal(get('cursor-line').hidden,true);assert.equal(get('cursor-horizontal').hidden,true);
   await hoverData(app);assert.equal(get('cursor-line').hidden,false);assert.equal(get('cursor-horizontal').hidden,false);
+});
+
+
+
+function hoverRows(get) { return get('hover-card').children.slice(1); }
+function focusedHoverRows(get) { return hoverRows(get).filter(row=>row.classList.contains('hover-row-active')); }
+
+test('curve hover highlights the matching value row by identity and clears when leaving while a frozen crosshair stays fixed', async () => {
+  const app=await setup([], '', {seriesAtPixel:(x,y,option)=>Math.abs(y-200)<=6?option.series[1]:null}),{get,enter}=app;
+  enter('时间\t<b>温度</b>\t<b>温度</b>\n0\t20\t21\n10\t40\t41');await get('paste-load').onclick();get('select-all').onclick();
+  const rows=hoverRows(get);assert.equal(focusedHoverRows(get).length,0);
+  mouse(get,'mousemove',400,203);assert.deepEqual(focusedHoverRows(get),[rows[1]]);
+  assert.equal(rows[1].children[1].textContent,'<b>温度</b> (2)');assert.equal(rows[1].children[1].children.length,0);
+  mouse(get,'mousemove',400,240);assert.equal(focusedHoverRows(get).length,0);
+  mouse(get,'mousemove',400,200);mouse(get,'click',400,200,{ctrlKey:true});const fixed=get('cursor-line').style.cssText;
+  mouse(get,'mousemove',600,200);assert.deepEqual(focusedHoverRows(get),[rows[1]]);assert.equal(get('cursor-line').style.cssText,fixed);
+  get('hover-card').contains=target=>target?.card===true;
+  mouse(get,'mousemove',600,200,{target:{card:true}});assert.equal(focusedHoverRows(get).length,0);
+  mouse(get,'mousemove',600,200);mouse(get,'mouseleave');assert.equal(focusedHoverRows(get).length,0);assert.equal(get('cursor-line').hidden,false);
+  mouse(get,'mousemove',600,200);mouse(get,'mousemove',5,200);assert.equal(focusedHoverRows(get).length,0);
+});
+
+test('curve hover scrolls only the value card to reveal an offscreen row and preserves rows and scroll as values change', async () => {
+  const app=await setup([], '', {seriesAtPixel:(x,y,option)=>option.series[x<200?0:7]}),{get,enter}=app;
+  const names=Array.from({length:8},(_,i)=>'序列'+(i+1));
+  enter(['时间\t'+names.join('\t'),...Array.from({length:3},(_,t)=>[t*10,...names.map((_,i)=>i+1+t)].join('\t'))].join('\n'));
+  await get('paste-load').onclick();get('select-all').onclick();
+  const card=get('hover-card'),rows=hoverRows(get);card.clientHeight=100;
+  rows.forEach((row,i)=>{row.offsetTop=30+i*24;row.offsetHeight=24;});
+  mouse(get,'mousemove',400,200);assert.deepEqual(focusedHoverRows(get),[rows[7]]);assert.equal(card.scrollTop,128);assert.equal(rows[7].children[2].textContent,'9');
+  card.scrollTop=127;mouse(get,'mousemove',700,200);assert.equal(card.scrollTop,127);assert.equal(rows[7].children[2].textContent,'10');assert.equal(hoverRows(get)[7],rows[7]);
+  mouse(get,'mousemove',100,200);assert.equal(card.scrollTop,24);assert.deepEqual(focusedHoverRows(get),[rows[0]]);
+});
+
+test('closing value labels skips curve picking, highlighting and scrolling until labels are reopened', async () => {
+  let picks=0;const app=await setup([], '', {seriesAtPixel:(x,y,option)=>{picks++;return option.series[0];}}),{get}=app;
+  await hoverData(app);mouse(get,'mousemove',400,200);assert.equal(focusedHoverRows(get).length,1);
+  const card=get('hover-card');card.scrollTop=42;mouse(get,'contextmenu',400,200,{ctrlKey:true,button:2});
+  assert.equal(card.hidden,true);assert.equal(focusedHoverRows(get).length,0);const before=picks;
+  mouse(get,'mousemove',600,200);mouse(get,'click',600,200,{ctrlKey:true});mouse(get,'mousemove',400,200);
+  assert.equal(picks,before);assert.equal(card.scrollTop,42);assert.equal(focusedHoverRows(get).length,0);assert.equal(card.hidden,true);
+  mouse(get,'contextmenu',400,200,{ctrlKey:true,button:2});mouse(get,'mousemove',400,200);
+  assert.equal(card.hidden,false);assert.equal(focusedHoverRows(get).length,1);assert.ok(picks>before);
+});
+
+test('queued curve picks cannot restore highlights after exit, resize, selection, data or tab changes', async () => {
+  const app=await setup([], '', {seriesAtPixel:(x,y,option)=>option?.series[0]}),{get,enter}=app;await hoverData(app);
+  mouse(get,'mousemove',400,200);assert.equal(focusedHoverRows(get).length,1);
+  app.deferFrames(true);mouse(get,'mousemove',600,200);mouse(get,'mouseleave');app.flushFrames();assert.equal(focusedHoverRows(get).length,0);
+  app.deferFrames(false);mouse(get,'mousemove',400,200);app.resize();assert.equal(focusedHoverRows(get).length,0);
+  mouse(get,'mousemove',400,200);get('select-none').onclick();assert.equal(focusedHoverRows(get).length,0);
+  get('select-all').onclick();mouse(get,'mousemove',400,200);get('tab-paste').onclick();assert.equal(focusedHoverRows(get).length,0);
+  get('tab-view').onclick();mouse(get,'mousemove',400,200);app.deferFrames(true);mouse(get,'mousemove',600,200);
+  app.deferFrames(false);enter('时间\t新曲线\n0\t1\n10\t2');await get('paste-load').onclick();get('select-all').onclick();app.flushFrames();assert.equal(focusedHoverRows(get).length,0);
+  mouse(get,'mousemove',400,200);assert.equal(focusedHoverRows(get)[0].children[1].textContent,'新曲线');get('clear-data').onclick();assert.equal(focusedHoverRows(get).length,0);
 });

@@ -20,12 +20,13 @@
   let intervalCopyPending = false;
   const INTERVAL_METRICS = { max: '最大值', min: '最小值', mean: '平均值' };
   let hoverPending = false, hoverEpoch = 0, pointer = null;
+  let seriesFocusInside = false, activeHoverRow = null, hoverCardData = null, hoverCardSeries = [], hoverCardTime = null;
+  const hoverCardRows = new Map();
   let toastTimer;
   function notify(message, error = false) {
     const box = $('toast'); box.textContent = message; box.classList.toggle('error', error); box.hidden = false;
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { box.hidden = true; }, error ? 9000 : 5000);
   }
-  function escapeHTML(value) { return String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]); }
   function busy(value) {
     state.busy = value; $('loading').hidden = !(value || state.configBusy); $('clear-data').disabled = value || !state.data;
     $('axis-region-settings').disabled = $('regex-settings').disabled = value; renderConfigs();
@@ -204,8 +205,15 @@
     $('series-list').replaceChildren(fragment);
   }
   function hideHover() { $('hover-card').hidden = $('cursor-line').hidden = $('cursor-horizontal').hidden = $('cursor-label').hidden = true; }
-  function cancelHoverMove() { hoverEpoch++; hoverPending = false; pointer = null; }
-  function clearHover() { cancelHoverMove(); hover.point = null; hideHover(); }
+  function clearSeriesFocus() {
+    seriesFocusInside = false;
+    activeHoverRow?.classList.toggle('hover-row-active', false); activeHoverRow = null;
+  }
+  function cancelHoverMove() { hoverEpoch++; hoverPending = false; pointer = null; clearSeriesFocus(); }
+  function clearHover() {
+    cancelHoverMove(); hover.point = null; hideHover();
+    hoverCardData = hoverCardTime = null; hoverCardSeries = []; hoverCardRows.clear(); $('hover-card').replaceChildren();
+  }
   function updateHoverStatus() { $('hover-status').textContent = `跟随：${hover.following ? '开' : '关'} · 十字线：${hover.crosshair ? '开' : '关'} · 标签：${hover.labels ? '开' : '关'}`; }
   function axisPosition(index) {
     const side = state.axes[index].side, number = state.axes.slice(0, index + 1).filter(axis => axis.side === side).length;
@@ -388,6 +396,7 @@
   }
   function resizeIntervalChart() {
     if (intervalResizePending) return;
+    cancelHoverMove();
     intervalResizePending = true;
     requestAnimationFrame(() => {
       intervalResizePending = false; syncIntervalPanel();
@@ -738,7 +747,7 @@
     $('config-name').value = state.configNames[state.configType];
     $('time-mode').value = $('paste-time-mode').value = state.lastMode;
     $('sheet-select').replaceChildren(); $('sheet-select').hidden = true;
-    $('hover-card').innerHTML = ''; $('cursor-label').textContent = '';
+    $('cursor-label').textContent = '';
     axisEditors = []; resetAllLimits = false; $('axis-fields').replaceChildren(); clearAxisError();
     if ($('axis-dialog').open) $('axis-dialog').close();
     axisAssignmentDraft = {}; $('series-axis-list').replaceChildren(); $('series-axis-search').value = '';
@@ -1017,11 +1026,30 @@
     horizontal.style.cssText = `left:${left}px;top:${pixelY}px;width:${width - left - right}px`;
     const label = $('cursor-label'), card = $('hover-card');
     label.hidden = card.hidden = !hover.labels;
-    if (!hover.labels) return;
+    if (!hover.labels) { clearSeriesFocus(); return; }
     label.textContent = timeText(row, true); label.style.left = `${Math.min(width - 95, Math.max(95, pixelX))}px`; label.style.top = `${height - bottom + 2}px`;
     card.style.maxHeight = `${height - 16}px`;
     const selected = selectedSeries();
-    card.innerHTML = `<div class="hover-time">${escapeHTML(timeText(row))} <span style="font-weight:400;color:#909aaa">· 第 ${row.sourceRow} 行</span></div>` + selected.map(s => `<div class="hover-row"><span class="swatch" style="background:${s.color}"></span><span class="hover-name">${escapeHTML(s.label)}</span><strong>${C.formatNumber(row.values[data.series.indexOf(s)])}</strong></div>`).join('');
+    // Retain the same rows while the pointer moves so highlighting and scroll position survive value updates.
+    if (hoverCardData !== data || selected.length !== hoverCardSeries.length || selected.some((s, i) => s.key !== hoverCardSeries[i].key)) {
+      clearSeriesFocus(); hoverCardRows.clear(); hoverCardData = data; hoverCardSeries = selected;
+      const fragment = document.createDocumentFragment();
+      hoverCardTime = document.createElement('div'); hoverCardTime.className = 'hover-time'; fragment.append(hoverCardTime);
+      for (const s of selected) {
+        const element = document.createElement('div'); element.className = 'hover-row'; element.setAttribute('data-series-id', s.key);
+        const swatch = document.createElement('span'), name = document.createElement('span'), value = document.createElement('strong');
+        swatch.className = 'swatch'; name.className = 'hover-name';
+        element.append(swatch, name, value); fragment.append(element);
+        hoverCardRows.set(s.key, { element, swatch, name, value });
+      }
+      card.replaceChildren(fragment);
+    }
+    hoverCardTime.textContent = `${timeText(row)} · 第 ${row.sourceRow} 行`;
+    for (const s of selected) {
+      const entry = hoverCardRows.get(s.key);
+      entry.swatch.style.background = s.color; entry.name.textContent = entry.name.title = s.label;
+      entry.value.textContent = C.formatNumber(row.values[data.series.indexOf(s)]);
+    }
     // Keep the saved data point anchored when resizing or changing the view.
     const cardWidth = card.offsetWidth;
     card.style.left = `${pixelX + cardWidth + 20 < width ? pixelX + 18 : Math.max(8, pixelX - cardWidth - 18)}px`;
@@ -1031,25 +1059,46 @@
     const rect = $('chart').getBoundingClientRect();
     return { offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top };
   }
+  function refreshSeriesFocus(position) {
+    const card = $('hover-card');
+    if (!seriesFocusInside || !hover.labels || card.hidden) return clearSeriesFocus();
+    const series = chart.seriesAtPixel(position.offsetX, position.offsetY);
+    const entry = series && hoverCardRows.get(series.id);
+    if (!entry) return clearSeriesFocus();
+    if (activeHoverRow !== entry.element) {
+      activeHoverRow?.classList.toggle('hover-row-active', false);
+      activeHoverRow = entry.element; activeHoverRow.classList.toggle('hover-row-active', true);
+    }
+    const top = entry.element.offsetTop, bottom = top + entry.element.offsetHeight, padding = 6;
+    if (top < card.scrollTop) card.scrollTop = Math.max(0, top - padding);
+    else if (bottom > card.scrollTop + card.clientHeight) card.scrollTop = Math.max(0, bottom - card.clientHeight + padding);
+  }
   // Delegate to the wrapper so shortcuts also work over the retained value card.
   $('plot-wrap').addEventListener('mousemove', event => {
     const position = plotPointer(event);
-    if (interval.drag || !hover.following || !insidePlot(position)) return;
+    if (interval.drag || !insidePlot(position)) return clearSeriesFocus();
+    if ($('hover-card').contains?.(event.target)) clearSeriesFocus();
+    else seriesFocusInside = true;
     pointer = position;
     if (!hoverPending) {
       hoverPending = true; const epoch = hoverEpoch;
       requestAnimationFrame(() => {
         if (epoch !== hoverEpoch) return;
         hoverPending = false;
-        if (hover.following && pointer) captureHover(pointer);
+        if (pointer) {
+          if (hover.following) captureHover(pointer);
+          refreshSeriesFocus(pointer);
+        }
       });
     }
   });
+  $('plot-wrap').addEventListener('mouseleave', clearSeriesFocus);
   $('plot-wrap').addEventListener('click', event => {
     const position = plotPointer(event);
     if (!event.ctrlKey || event.button !== 0 || !insidePlot(position)) return;
     event.preventDefault(); cancelHoverMove(); hover.following = !hover.following;
     if (hover.following) captureHover(position);
+    seriesFocusInside = true; refreshSeriesFocus(position);
     updateHoverStatus();
   });
   $('plot-wrap').addEventListener('mousedown', event => {
