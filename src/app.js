@@ -29,6 +29,7 @@
   }
   function busy(value) {
     state.busy = value; $('loading').hidden = !(value || state.configBusy); $('clear-data').disabled = value || !state.data;
+    $('export-data').disabled = value || !state.data || !state.workbook;
     $('axis-region-settings').disabled = $('regex-settings').disabled = value; renderConfigs();
   }
   function configBusy(value) { state.configBusy = value; $('loading').hidden = !(state.busy || value); renderConfigs(); }
@@ -37,6 +38,20 @@
     const url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url; a.download = filename; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  async function exportData() {
+    if (state.busy) return;
+    if (!state.workbook || !state.data) return notify('请先载入数据，再导出 Excel。', true);
+    const workbook = state.workbook;
+    const base = Array.from(String(state.filename || '数据').replace(/\.[^.]+$/, '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/g, '')).slice(0, 120).join('') || '数据';
+    busy(true);
+    try {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const bytes = await XLSX.writeExcelFile(workbook);
+      download(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${base}_导出.xlsx`);
+      notify(`已导出 Excel，共 ${workbook.SheetNames.length} 个工作表。`);
+    } catch (error) { console.error('[曲线分析工作台：Excel 导出]', error); notify(`Excel 导出失败：${error.message}`, true); }
+    finally { busy(false); }
   }
   function reconcileProfiles(source) {
     const profiles = source === 'cloud' ? state.cloudConfigs : state.configs;
@@ -180,6 +195,7 @@
     $('selection-count').textContent = `${state.selected.size} / ${state.data?.series.length || 0}`;
     for (const id of ['series-search', 'select-all', 'select-none', 'sheet-select', 'time-mode', 'reset-zoom']) $(id).disabled = !state.data;
     $('clear-data').disabled = state.busy || !state.data;
+    $('export-data').disabled = state.busy || !state.data || !state.workbook;
     $('series-axis-settings').disabled = !state.data?.series.some(s => s.count);
     $('axis-region-settings').disabled = state.busy;
     $('series-count').textContent = $('series-search').value ? `匹配 ${list.length} 条` : `全部 ${list.length} 条`;
@@ -1172,6 +1188,7 @@
   };
   $('reset-zoom').onclick = () => { if (!state.data) return; state.zoom = [0, 100]; chart.dispatchAction({ type: 'dataZoom', start: 0, end: 100 }); refreshHover(); };
   $('clear-data').onclick = clearData;
+  $('export-data').onclick = exportData;
   $('toggle-sidebar').onclick = () => setSidebarCollapsed(!$('series-sidebar').hidden);
   $('series-sidebar').addEventListener('keydown', event => { if (event.key === 'Escape') { setSidebarCollapsed(true); $('toggle-sidebar').focus(); } });
   $('axis-settings').onclick = () => openAxisSettings();

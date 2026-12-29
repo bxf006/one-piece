@@ -87,7 +87,7 @@ async function setup(configs = [], lastConfigName = '', options = {}) {
     containPixel(_, [x, y]) { if (!this.option) return false; const g = this.option.grid; return x >= g.left && x <= this.width - g.right && y >= g.top && y <= this.height - g.bottom; }
   };
   const context = {
-    CurveCore: appCore, SheetReader: S, JSZip: {}, CurvePlot: { init: () => chart },
+    CurveCore: appCore, SheetReader: options.sheetReader || S, JSZip: {}, CurvePlot: { init: () => chart },
     CurveConfigStore: { ...appStore, create: () => store }, indexedDB: idb, location: { protocol: options.protocol || 'https:' }, fetch: fetchCloud, AbortController,
     document: { body: new Element('body'), get activeElement() { return focused; }, getElementById: id => elements.get(id) || null, createElement: tag => new Element(tag), createDocumentFragment: () => new Element('fragment'), createTextNode: text => ({ textContent: String(text) }), execCommand(command) { assert.equal(command, 'copy'); if (!options.copyFallback) return false; fallbackWrites.push(selectedCopyText); return true; } },
     navigator: options.clipboard === false ? {} : { clipboard: { async writeText(text) { if (options.clipboardError) throw new Error('denied'); await options.clipboardWrite?.(text); clipboardWrites.push(text); } } },
@@ -1500,4 +1500,32 @@ test('returning to a same-sized plot restores overlays and real resizing still r
   get('tab-view').onclick();assert.equal(get('cursor-line').hidden,false);assert.equal(get('cursor-horizontal').hidden,false);
   const before=get('cursor-line').style.cssText;chart.resize=()=>{chart.width=1000;return true;};app.resize();
   assert.notEqual(get('cursor-line').style.cssText,before);assert.equal(get('cursor-label').textContent,'10');
+});
+
+
+test('export button downloads all loaded workbook sheets and columns regardless of selected curves, zoom or interval', async () => {
+  const app=await setup(),{get,chart}=app;assert.equal(get('export-data').disabled,true);
+  await get('export-data').onclick();assert.equal(app.downloads.length,0);assert.match(get('toast').textContent,/先载入/);
+  await get('data-input').onchange({target:{files:[binaryFile('采样.xlsx',await excelBytes('xlsx'))]}});
+  assert.equal(get('export-data').disabled,false);get('select-all').onclick();chart.dispatchAction({start:50,end:75});checkInterval(get,'enabled');get('select-none').onclick();
+  const before=chart.option;await get('export-data').onclick();assert.equal(chart.option,before);
+  assert.equal(app.downloadNames.at(-1),'采样_导出.xlsx');assert.equal(app.downloads.at(-1).type,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  const output=X.read(await app.downloads.at(-1).arrayBuffer(),{type:'array',cellNF:true});assert.deepEqual(output.SheetNames,['说明','运行数据']);
+  assert.equal(output.Sheets['运行数据'].B1.v,'HPODU/设备/温度 (ID 34001) [℃]');assert.equal(output.Sheets['运行数据'].B3.v,-20);assert.equal(output.Sheets['运行数据'].C2.v,3);
+  assert.equal(get('loading').hidden,true);assert.equal(get('export-data').disabled,false);get('clear-data').onclick();assert.equal(get('export-data').disabled,true);
+});
+
+test('pasted data exports even with no selected series and export filenames are safe', async () => {
+  const app=await setup(),{get,enter}=app;enter('时间\t未选序列\n0\t1.25\n1\t2.5');await get('paste-load').onclick();await get('export-data').onclick();
+  assert.equal(app.downloadNames.at(-1),'Excel 粘贴数据_导出.xlsx');assert.equal(X.read(await app.downloads.at(-1).arrayBuffer(),{type:'array'}).Sheets['粘贴数据'].B3.v,2.5);
+  await get('data-input').onchange({target:{files:[dataFile('采样:测试?.csv','时间,值\n0,2\n1,4')]}});await get('export-data').onclick();assert.equal(app.downloadNames.at(-1),'采样_测试__导出.xlsx');
+});
+
+test('export blocks duplicate operations while pending and reports failures without losing the loaded chart', async () => {
+  let finish,attempts=0,fail=false;
+  const app=await setup([], '', {sheetReader:{...S,writeExcelFile:book=>{attempts++;if(fail)throw new Error('模拟写出失败');return new Promise(resolve=>{finish=async()=>resolve(await S.writeExcelFile(book));});}}}),{get,enter,chart}=app;
+  enter('时间\t温度\n0\t2\n1\t4');await get('paste-load').onclick();get('select-all').onclick();const before=chart.option;
+  const exporting=get('export-data').onclick();await Promise.resolve();assert.equal(get('export-data').disabled,true);assert.equal(get('clear-data').disabled,true);assert.equal(get('loading').hidden,false);
+  await get('export-data').onclick();assert.equal(attempts,1);await finish();await exporting;assert.equal(app.downloads.length,1);assert.equal(get('export-data').disabled,false);
+  fail=true;await get('export-data').onclick();assert.equal(app.downloads.length,1);assert.equal(chart.option,before);assert.equal(get('loading').hidden,true);assert.equal(get('export-data').disabled,false);assert.match(get('toast').textContent,/Excel 导出失败.*模拟写出失败/);
 });

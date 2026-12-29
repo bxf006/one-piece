@@ -302,6 +302,51 @@
     const field = value => { const text = String(value ?? ''); return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text; };
     return '\uFEFF' + rows.map(row => row.map(field).join(',')).join('\r\n') + '\r\n';
   }
+  function exportNumber(value) {
+    if (typeof value !== 'string') return null;
+    const text = value.trim();
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text) || /^[+-]?0\d/.test(text)) return null;
+    // Excel numbers keep at most 15 significant decimal digits; retain longer source text verbatim.
+    const digits = text.split(/[eE]/)[0].replace(/[+\-.]/g, '').replace(/^0+/, '');
+    const number = Number(text);
+    const underflow = number === 0 && /[1-9]/.test(text.split(/[eE]/)[0]);
+    return digits.length <= 15 && Number.isFinite(number) && !underflow ? number : null;
+  }
+  async function writeExcelFile(workbook) {
+    const Excel = root.XLSX || (typeof module === 'object' && module.exports ? require('../vendor/xlsx.full.min.js') : null);
+    if (!Excel?.write) throw new Error('Excel 导出组件未能加载，请重新打开完整页面。');
+    if (!workbook?.SheetNames?.length || !workbook.Sheets) throw new Error('请先载入数据。');
+    const output = { SheetNames: [...workbook.SheetNames], Sheets: Object.create(null), Workbook: { WBProps: { date1904: !!workbook.Workbook?.WBProps?.date1904 } } };
+    const nativeExcel = workbook.ImportInfo?.format === 'Excel';
+    for (const name of output.SheetNames) {
+      if (!Object.hasOwn(workbook.Sheets, name)) throw new Error(`工作表“${name}”未完整载入，无法导出。`);
+      const source = workbook.Sheets[name], sheet = {}, ref = source?.['!fullref'] || source?.['!ref'];
+      if (!source || typeof source !== 'object') throw new Error(`工作表“${name}”无法读取。`);
+      let range;
+      if (ref) {
+        range = decode_range(ref);
+        if (range.s.r < 0 || range.s.c < 0 || range.e.r > 250000 || range.e.c > 511) throw new Error(`工作表“${name}”超过已加载范围（250,000 行数据、512 列），请拆分后再导出。`);
+        sheet['!ref'] = ref;
+      }
+      for (const [address, cell] of Object.entries(source)) {
+        if (!/^[A-Z]+[1-9]\d*$/i.test(address) || !cell || cell.v === null || cell.v === undefined || cell.v === '') continue;
+        const position = decode_cell(address);
+        if (!range || position.r < range.s.r || position.r > range.e.r || position.c < range.s.c || position.c > range.e.c) continue;
+        let value = cell.v, type = cell.t || (typeof value === 'number' ? 'n' : typeof value === 'boolean' ? 'b' : 's');
+        if (type === 'z' || (type === 'n' && !Number.isFinite(value))) continue;
+        if (!nativeExcel && position.r > range.s.r && position.c > range.s.c && type === 's') {
+          const numeric = exportNumber(value);
+          if (numeric !== null) { value = numeric; type = 'n'; }
+        }
+        const exported = { t: type, v: value };
+        if (typeof cell.z === 'string') exported.z = cell.z;
+        sheet[encode_cell(position)] = exported;
+      }
+      if (range) sheet['!cols'] = Array.from({ length: range.e.c + 1 }, (_, column) => ({ wch: column === range.s.c ? 26 : 20 }));
+      output.Sheets[name] = sheet;
+    }
+    return Excel.write(output, { type: 'array', bookType: 'xlsx', compression: true });
+  }
   async function read(bytes) {
     const data = new Uint8Array(bytes);
     if (data[0] === 0xd0 && data[1] === 0xcf) throw new Error('旧版 .xls 或加密工作簿暂不支持，请另存为未加密的 .xlsx 后导入。');
@@ -377,5 +422,5 @@
     });
     return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
   }
-  return { utils, SSF, DATA_EXTENSIONS, EXCEL_EXTENSIONS, supportsDataFile, read, write, parseCSV, readPasted, readDataFile, writeCSV };
+  return { utils, SSF, DATA_EXTENSIONS, EXCEL_EXTENSIONS, supportsDataFile, read, write, parseCSV, readPasted, readDataFile, writeCSV, writeExcelFile };
 });
