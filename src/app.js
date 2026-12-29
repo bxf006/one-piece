@@ -46,8 +46,9 @@
     const base = Array.from(String(state.filename || '数据').replace(/\.[^.]+$/, '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/g, '')).slice(0, 120).join('') || '数据';
     busy(true);
     try {
+      const formatHeader = C.createHeaderFormatter(state.headerRule);
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const bytes = await XLSX.writeExcelFile(workbook);
+      const bytes = await XLSX.writeExcelFile(workbook, { formatHeader });
       download(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${base}_导出.xlsx`);
       notify(`已导出 Excel，共 ${workbook.SheetNames.length} 个工作表。`);
     } catch (error) { console.error('[曲线分析工作台：Excel 导出]', error); notify(`Excel 导出失败：${error.message}`, true); }

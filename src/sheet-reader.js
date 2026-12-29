@@ -312,7 +312,7 @@
     const underflow = number === 0 && /[1-9]/.test(text.split(/[eE]/)[0]);
     return digits.length <= 15 && Number.isFinite(number) && !underflow ? number : null;
   }
-  async function writeExcelFile(workbook) {
+  async function writeExcelFile(workbook, { formatHeader } = {}) {
     const Excel = root.XLSX || (typeof module === 'object' && module.exports ? require('../vendor/xlsx.full.min.js') : null);
     if (!Excel?.write) throw new Error('Excel 导出组件未能加载，请重新打开完整页面。');
     if (!workbook?.SheetNames?.length || !workbook.Sheets) throw new Error('请先载入数据。');
@@ -338,8 +338,9 @@
           const numeric = exportNumber(value);
           if (numeric !== null) { value = numeric; type = 'n'; }
         }
-        const exported = { t: type, v: value };
-        if (typeof cell.z === 'string') exported.z = cell.z;
+        const header = position.r === 0 && typeof formatHeader === 'function';
+        const exported = header ? { t: 's', v: formatHeader(value) } : { t: type, v: value };
+        if (!header && typeof cell.z === 'string') exported.z = cell.z;
         sheet[encode_cell(position)] = exported;
       }
       if (range) sheet['!cols'] = Array.from({ length: range.e.c + 1 }, (_, column) => ({ wch: column === range.s.c ? 26 : 20 }));

@@ -1194,16 +1194,16 @@ test('file upload loads CSV, JSON and TXT into the chart and rejects unsupported
 
 test('JSON configuration uploads and drops keep the current chart while data JSON draws curves', async () => {
   const { get, chart, windowEvents } = await setup();
-  const original = chart.option;
+  const original = chart.option, initialConfigs = Number(get('config-count').textContent);
   const config = JSON.stringify({ schema: 'curve-viewer', version: 2, type: 'selection', name: '空配置', selectedSeries: [] });
   await get('data-input').onchange({ target: { files: [dataFile('config.json', config)] } });
   assert.equal(chart.option, original);
-  assert.equal(get('config-count').textContent, '1');
+  assert.equal(get('config-count').textContent, String(initialConfigs + 1));
   await windowEvents.drop({ preventDefault() {}, dataTransfer: { files: [dataFile('data.json', '[["时间","值"],[0,2],[1,4]]')] } });
   get('select-all').onclick();
   assert.match(get('chart-subtitle').textContent, /数据/);
   assert.equal(chart.option.series[0].data[1][1], 4);
-  assert.equal(get('config-count').textContent, '1');
+  assert.equal(get('config-count').textContent, String(initialConfigs + 1));
   const current = chart.option;
   await windowEvents.drop({ preventDefault() {}, dataTransfer: { files: [dataFile('data.xls', 'unsupported')] } });
   assert.equal(chart.option, current);
@@ -1511,7 +1511,7 @@ test('export button downloads all loaded workbook sheets and columns regardless 
   const before=chart.option;await get('export-data').onclick();assert.equal(chart.option,before);
   assert.equal(app.downloadNames.at(-1),'采样_导出.xlsx');assert.equal(app.downloads.at(-1).type,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   const output=X.read(await app.downloads.at(-1).arrayBuffer(),{type:'array',cellNF:true});assert.deepEqual(output.SheetNames,['说明','运行数据']);
-  assert.equal(output.Sheets['运行数据'].B1.v,'HPODU/设备/温度 (ID 34001) [℃]');assert.equal(output.Sheets['运行数据'].B3.v,-20);assert.equal(output.Sheets['运行数据'].C2.v,3);
+  assert.equal(output.Sheets['运行数据'].B1.v,C.normalizeHeader('HPODU/设备/温度 (ID 34001) [℃]'));assert.equal(output.Sheets['运行数据'].B3.v,-20);assert.equal(output.Sheets['运行数据'].C2.v,3);
   assert.equal(get('loading').hidden,true);assert.equal(get('export-data').disabled,false);get('clear-data').onclick();assert.equal(get('export-data').disabled,true);
 });
 
@@ -1523,9 +1523,21 @@ test('pasted data exports even with no selected series and export filenames are 
 
 test('export blocks duplicate operations while pending and reports failures without losing the loaded chart', async () => {
   let finish,attempts=0,fail=false;
-  const app=await setup([], '', {sheetReader:{...S,writeExcelFile:book=>{attempts++;if(fail)throw new Error('模拟写出失败');return new Promise(resolve=>{finish=async()=>resolve(await S.writeExcelFile(book));});}}}),{get,enter,chart}=app;
+  const app=await setup([], '', {sheetReader:{...S,writeExcelFile:(book,options)=>{attempts++;if(fail)throw new Error('模拟写出失败');return new Promise(resolve=>{finish=async()=>resolve(await S.writeExcelFile(book,options));});}}}),{get,enter,chart}=app;
   enter('时间\t温度\n0\t2\n1\t4');await get('paste-load').onclick();get('select-all').onclick();const before=chart.option;
   const exporting=get('export-data').onclick();await Promise.resolve();assert.equal(get('export-data').disabled,true);assert.equal(get('clear-data').disabled,true);assert.equal(get('loading').hidden,false);
   await get('export-data').onclick();assert.equal(attempts,1);await finish();await exporting;assert.equal(app.downloads.length,1);assert.equal(get('export-data').disabled,false);
   fail=true;await get('export-data').onclick();assert.equal(app.downloads.length,1);assert.equal(chart.option,before);assert.equal(get('loading').hidden,true);assert.equal(get('export-data').disabled,false);assert.match(get('toast').textContent,/Excel 导出失败.*模拟写出失败/);
+});
+
+test('exported headers follow applied title rules, ignore canceled drafts and restore original names when disabled', async () => {
+  const app=await setup(),{get,enter}=app;
+  enter('原/时间\t原/温度\t原/压力\n0\t1.25\t2\n1\t2.5\t3');await get('paste-load').onclick();
+  const readExport=async()=>{await get('export-data').onclick();return X.read(await app.downloads.at(-1).arrayBuffer(),{type:'array'}).Sheets['粘贴数据'];};
+  const rule={enabled:true,pattern:'^原/',flags:'g',replacement:'新/'};
+  editHeaderRule(get,rule);let output=await readExport();
+  assert.equal(output.A1.v,'新/时间');assert.equal(output.B1.v,'新/温度');assert.equal(output.C1.v,'新/压力');assert.equal(output.B3.v,2.5);
+  editHeaderRule(get,{...rule,replacement:'未应用/'},false);get('regex-cancel').onclick();output=await readExport();assert.equal(output.B1.v,'新/温度');
+  editHeaderRule(get,{...rule,replacement:''});output=await readExport();assert.equal(output.B1.v,'温度');
+  editHeaderRule(get,{...rule,enabled:false});output=await readExport();assert.equal(output.A1.v,'原/时间');assert.equal(output.B1.v,'原/温度');assert.equal(output.C1.v,'原/压力');
 });

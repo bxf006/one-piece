@@ -6,7 +6,7 @@ const S = require('../src/sheet-reader.js');
 const C = require('../src/core.js');
 const { X, JSZip, excelBook, excelBytes } = require('./excel-fixture.cjs');
 const { makePMSD, FILENAME } = require('./pmsd-fixture.cjs');
-const open = async book => X.read(await S.writeExcelFile(book), { type:'array', cellNF:true, cellText:false, cellDates:false });
+const open = async (book, options) => X.read(await S.writeExcelFile(book, options), { type:'array', cellNF:true, cellText:false, cellDates:false });
 
 test('Excel export keeps all sheets, original headers, row order, missing cells and original workbook unchanged', async () => {
   const book=await S.readDataFile(await excelBytes('xlsx'),'采样.xlsx');const before=JSON.stringify(book);
@@ -58,4 +58,22 @@ test('browser globals export XLSX using only the bundled libraries', async () =>
   const book=context.SheetReader.readPasted('时间\t温度\n0\t1.25\n10\t2.5'),bytes=await context.SheetReader.writeExcelFile(book);
   const output=X.read(new Uint8Array(bytes),{type:'array'});assert.equal(output.Sheets['粘贴数据'].B3.v,2.5);
   const zip=await JSZip.loadAsync(bytes);assert.ok(zip.file('xl/workbook.xml'));
+});
+
+test('Excel export applies the current header formatter to every worksheet without changing sample values or source headers', async () => {
+  const book=excelBook(), source=book.Sheets['运行数据'];
+  book.Sheets['说明'].A1={t:'s',v:'原/说明'};
+  source.A1={t:'s',v:'原/时间'}; source.B1={t:'s',v:'原/温度'}; source.C1={t:'s',v:'原/压力'};
+  const before=JSON.stringify(book), rule={enabled:true,pattern:'^原/',flags:'g',replacement:'新/'};
+  const first=await open(book,{formatHeader:C.createHeaderFormatter(rule)});
+  assert.equal(first.Sheets['说明'].A1.v,'新/说明');
+  for(const [address,title] of [['A1','新/时间'],['B1','新/温度'],['C1','新/压力']])assert.equal(first.Sheets['运行数据'][address].v,title);
+  assert.deepEqual(X.utils.sheet_to_json(first.Sheets['运行数据'],{header:1,defval:null}).slice(1),X.utils.sheet_to_json(source,{header:1,defval:null}).slice(1));
+  const changed=await open(book,{formatHeader:C.createHeaderFormatter({...rule,pattern:'^原/',replacement:''})});
+  assert.equal(changed.Sheets['运行数据'].B1.v,'温度');
+  const disabled=await open(book,{formatHeader:C.createHeaderFormatter({...rule,enabled:false})});
+  assert.equal(disabled.Sheets['运行数据'].B1.v,'原/温度');
+  const empty=await open(book,{formatHeader:C.createHeaderFormatter({...rule,pattern:'.*',replacement:''})});
+  assert.equal(empty.Sheets['运行数据'].B1.v,'原/温度');
+  assert.equal(JSON.stringify(book),before);
 });
